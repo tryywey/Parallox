@@ -39,6 +39,22 @@ A lightweight Windows desktop launcher for running and managing multiple Roblox 
 
 > **Tip:** Parallox waits for each new window to stabilize before launching the next one. If your PC is slower and windows overlap, increase **Launch delay** in **Options**.
 
+## FAQ
+
+### Why does Windows SmartScreen or my antivirus flag `Parallox.exe`?
+
+This is a common **false positive** for independent Windows apps. It happens for two reasons:
+
+1. **No paid code-signing certificate:** `Parallox.exe` is not digitally signed with an EV certificate (which costs hundreds of dollars per year), so Windows SmartScreen automatically shows *"Windows protected your PC"* for new releases with low download history.
+2. **Multi-instance behavior:** Parallox requests Administrator privileges and invokes Microsoft Sysinternals `handle64.exe` to unlock Roblox's singleton handles, which some antivirus heuristics treat as suspicious.
+
+**You do not need to blindly trust the binary:**
+- All source code in this repository is publicly readable.
+- Official releases are built automatically by **GitHub Actions** (you can inspect the build log in the **Actions** tab and verify the `.sha256` checksum).
+- If you prefer, you can inspect the code and compile it yourself using the **.NET 8 SDK**.
+
+If you downloaded `Parallox.exe` directly from [**github.com/tryywey/Parallox/releases**](https://github.com/tryywey/Parallox/releases) and verified the checksum, click **More info → Run anyway** on the SmartScreen prompt. Never bypass security warnings for copies downloaded from YouTube, Discord, or third-party mirrors.
+
 <details>
 <summary><strong>Verify Release Checksum (Optional)</strong></summary>
 
