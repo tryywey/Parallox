@@ -1,8 +1,14 @@
 # Parallox
 
+[![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-9ED4BE?style=flat-square)](https://github.com/tryywey/Parallox/releases)
+[![Runtime](https://img.shields.io/badge/.NET-8%20Desktop-9ED4BE?style=flat-square)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)
+[![License](https://img.shields.io/badge/License-Personal%20Use%20Only-1C1C1C?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/tryywey/Parallox?style=flat-square&color=9ED4BE)](https://github.com/tryywey/Parallox/releases)
+
 A lightweight Windows desktop launcher for running and managing multiple Roblox accounts side by side.
 
-![Parallox UI Preview](preview.png)
+![Parallox UI Preview](docs/preview.png)
+
 *Rendered from the WPF layout using sample profiles.*
 
 ## Features
@@ -17,11 +23,12 @@ A lightweight Windows desktop launcher for running and managing multiple Roblox 
 ## Setup
 
 1. Make sure you are on **Windows 10 or 11 (x64)** with the desktop Roblox player installed (launch it once so installation completes; the Microsoft Store version is not supported).
-2. Download `Parallox.exe` from [**GitHub Releases**](https://github.com/tryywey/Parallox/releases) (self-contained `.NET 8` build—no separate runtime needed).
-3. *(Required for multiple windows)* Download [**Handle** from Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/handle), extract the archive, and place `handle64.exe` in the same folder as `Parallox.exe`.
+2. Download `Parallox.exe` (~1–2 MB) from [**GitHub Releases**](https://github.com/tryywey/Parallox/releases). It requires the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0); Windows will also prompt you to download it on first run if it is missing.
+3. Install the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) if you do not already have it (Windows will also prompt you to download it on first launch).
+4. *(Required for multiple windows)* Download [**Handle** from Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/handle), extract the archive, and place `handle64.exe` in the same folder as `Parallox.exe`.
    - You can still launch a single window without Handle. If it is missing, clicking the warning banner in the app (or **Options → Tools**) opens Microsoft's download page directly.
    - Please review Microsoft's Sysinternals license before use; Parallox invokes Handle with `-accepteula`.
-4. Run `Parallox.exe` under your Windows user account. Administrator permission is requested so Handle can unlock multi-instance handles.
+5. Run `Parallox.exe` under your Windows user account. Administrator permission is requested so Handle can unlock multi-instance handles.
 
 ## Quick Start
 

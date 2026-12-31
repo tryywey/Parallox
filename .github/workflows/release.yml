@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'New release tag, for example v1.0.0'
-        required: true
+        description: 'Release tag (optional, must be a new tag), for example v1.0.1'
+        required: false
+        default: 'v1.0.1'
         type: string
 
 permissions:
@@ -51,9 +52,9 @@ jobs:
           dotnet build Parallox.sln -c Release
           if ($LASTEXITCODE) { throw 'Build failed' }
           dotnet run --project tests/Parallox.Checks -c Release
-      - name: Publish a self-contained Windows x64 executable
+      - name: Publish a framework-dependent single-file Windows x64 executable
         run: |
-          dotnet publish src/Parallox/Parallox.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false "-p:Version=$env:RELEASE_VERSION" "-p:Company=tryywey" "-p:RepositoryUrl=https://github.com/tryywey/Parallox" -o artifacts
+          dotnet publish src/Parallox/Parallox.csproj --configuration Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false "-p:Version=$env:RELEASE_VERSION" "-p:Company=tryywey" "-p:RepositoryUrl=https://github.com/tryywey/Parallox" -o artifacts
           if ($LASTEXITCODE) { throw 'Publish failed' }
           $hash = (Get-FileHash artifacts/Parallox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Parallox.exe" | Set-Content artifacts/Parallox.exe.sha256 -Encoding ascii
@@ -66,4 +67,10 @@ jobs:
             if ($LASTEXITCODE) { throw 'Could not verify the tag.' }
             if ($refs -contains "refs/tags/$env:TAG") { throw 'Manual releases need a new tag.' }
           }
-          gh release create $env:TAG artifacts/Parallox.exe artifacts/Parallox.exe.sha256 --target $env:GITHUB_SHA --title "Parallox $env:TAG" --generate-notes
+          $notes = @(
+            '## Requirements'
+            ''
+            '- [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) is required to run `Parallox.exe`.'
+            '- [Microsoft Sysinternals Handle](https://learn.microsoft.com/en-us/sysinternals/downloads/handle): place `handle64.exe` next to `Parallox.exe` for multi-instance support.'
+          ) -join "`n"
+          gh release create $env:TAG artifacts/Parallox.exe artifacts/Parallox.exe.sha256 --target $env:GITHUB_SHA --title "Parallox $env:TAG" --notes $notes --generate-notes
