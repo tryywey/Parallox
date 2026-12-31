@@ -182,11 +182,11 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Mint });
         panel.Children.Add(new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10, 0, 14), Foreground = Brushes.Gainsboro });
-        var input = new TextBox { Text = initial ?? "", MaxLength = 100, Style = (Style)FindResource("WinTextBox") };
+        var input = new TextBox { Text = initial ?? "", MaxLength = ProfileStore.MaxProfileNameLength, Style = (Style)FindResource("WinTextBox") };
         if (initial != null)
         {
             panel.Children.Add(input);
-            dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); };
+            dialog.Loaded += (_, _) => { input.Focus(); Keyboard.Focus(input); input.SelectAll(); };
         }
         if (url != null)
         {

@@ -69,6 +69,50 @@ internal static class Program
                 XDocument.Load(xml).Descendants("int").Single().Value == "60", "Reset defaults");
             for (int i = 0; i < 210; i++) settings.Log("test");
             Check(File.ReadLines(Path.Combine(dir, "debug.log")).Count() <= 200, "Log rotation");
+
+            // Profile naming checks use temporary files only; the real Roblox folder is never touched.
+            string storage = Path.Combine(dir, "LocalStorage", "appStorage.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(storage));
+            string Suggest(string path, string[] names, int fallback) =>
+                ProfileStore.SuggestProfileName(ProfileStore.TryGetUsername(path), names, fallback);
+
+            File.WriteAllText(storage, "{\"Username\":\"  Sample_User  \"}");
+            Check(ProfileStore.TryGetUsername(storage) == "Sample_User" &&
+                Suggest(storage, [], 1) == "Sample_User", "Active Roblox username");
+            File.WriteAllText(storage, "{\"username\":\"Case_User\"}");
+            Check(ProfileStore.TryGetUsername(storage) == "Case_User" &&
+                Suggest(storage, ["case_user"], 1) == "Case_User (2)" &&
+                Suggest(storage, ["Case_User", "case_user (2)"], 1) == "Case_User (3)",
+                "Duplicate profile label variants");
+
+            File.WriteAllText(storage, "{\"Username\":\"Line\\nBreak\"}");
+            Check(ProfileStore.TryGetUsername(storage) == "LineBreak", "Username sanitization");
+            File.WriteAllText(storage, "{\"Username\":\"" + new string('a', 140) + "\"}");
+            Check(ProfileStore.TryGetUsername(storage)?.Length == ProfileStore.MaxProfileNameLength,
+                "Username max length");
+
+            string missing = Path.Combine(dir, "missing", "appStorage.json");
+            Check(ProfileStore.TryGetUsername(missing) == null && Suggest(missing, [], 1) == "Account_1",
+                "Missing appStorage fallback");
+            File.WriteAllText(storage, "");
+            Check(ProfileStore.TryGetUsername(storage) == null && Suggest(storage, [], 2) == "Account_2",
+                "Empty appStorage fallback");
+            File.WriteAllText(storage, "{ not valid json");
+            Check(ProfileStore.TryGetUsername(storage) == null && Suggest(storage, [], 1) == "Account_1",
+                "Malformed appStorage fallback");
+            File.WriteAllText(storage, "{\"Username\":\"   \"}");
+            Check(ProfileStore.TryGetUsername(storage) == null && Suggest(storage, [], 1) == "Account_1",
+                "Blank username fallback");
+            File.WriteAllText(storage, "{\"Other\":\"value\"}");
+            Check(ProfileStore.TryGetUsername(storage) == null, "Missing username property");
+            File.WriteAllText(storage, "{\"Username\":123}");
+            Check(ProfileStore.TryGetUsername(storage) == null, "Non-string username");
+            File.WriteAllText(storage, "[1,2,3]");
+            Check(ProfileStore.TryGetUsername(storage) == null, "Non-object appStorage");
+
+            File.WriteAllText(storage, "{\"Username\":\"Locked_User\"}");
+            using (new FileStream(storage, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Check(ProfileStore.TryGetUsername(storage) == null, "Locked appStorage fallback");
         }
         finally { root.Delete(true); }
 

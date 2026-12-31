@@ -121,9 +121,11 @@ public partial class MainWindow
 
     private void SaveAccount()
     {
+        string suggested = ProfileStore.SuggestProfileName(
+            profiles.TryGetActiveRobloxUsername(), Pref.Accounts.Select(a => a.Name), Pref.Accounts.Count + 1);
         var name = Prompt("Save current account",
             "Save a private snapshot of the current Roblox login on this Windows account. Choose a profile name.",
-            $"Account_{Pref.Accounts.Count + 1}");
+            suggested);
         if (string.IsNullOrWhiteSpace(name)) return;
         var item = Pref.Accounts.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (item != null && !Confirm("Replace profile", "Replace this saved sign-in?")) return;
