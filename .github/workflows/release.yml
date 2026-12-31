@@ -54,7 +54,7 @@ jobs:
           dotnet run --project tests/Parallox.Checks -c Release
       - name: Publish a framework-dependent single-file Windows x64 executable
         run: |
-          dotnet publish src/Parallox/Parallox.csproj --configuration Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false "-p:Version=$env:RELEASE_VERSION" "-p:Company=tryywey" "-p:RepositoryUrl=https://github.com/tryywey/Parallox" -o artifacts
+          dotnet publish src/Parallox/Parallox.csproj --configuration Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false "-p:Version=$env:RELEASE_VERSION" "-p:Company=tryywey" "-p:RepositoryUrl=https://github.com/tryywey/Parallox" -o artifacts
           if ($LASTEXITCODE) { throw 'Publish failed' }
           $hash = (Get-FileHash artifacts/Parallox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Parallox.exe" | Set-Content artifacts/Parallox.exe.sha256 -Encoding ascii
