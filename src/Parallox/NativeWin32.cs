@@ -1,0 +1,70 @@
+using System;
+using System.Runtime.InteropServices;
+namespace Parallox;
+public static class RamHelper {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct VM_COUNTERS_EX2 {
+        public UIntPtr PeakVirtualSize;
+        public UIntPtr VirtualSize;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+        public UIntPtr PrivateUsage;
+        public UIntPtr PrivateWorkingSetSize;
+        public ulong SharedCommitUsage;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr ProcessHandle,
+        int ProcessInformationClass,
+        ref VM_COUNTERS_EX2 ProcessInformation,
+        int ProcessInformationLength,
+        out int ReturnLength);
+
+    public static long GetPrivateWorkingSet(int pid) {
+        IntPtr h = OpenProcess(0x1000, false, pid);
+        if (h == IntPtr.Zero) return -1;
+        try {
+            VM_COUNTERS_EX2 vm = new VM_COUNTERS_EX2();
+            int retLen = 0;
+            int status = NtQueryInformationProcess(h, 3, ref vm, Marshal.SizeOf(typeof(VM_COUNTERS_EX2)), out retLen);
+            if (status == 0) {
+                return (long)vm.PrivateWorkingSetSize.ToUInt64();
+            }
+            return -1;
+        } finally {
+            CloseHandle(h);
+        }
+    }
+}
+
+public static class NativeWin32 {
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool SetWindowText(IntPtr hWnd, string lpString);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+}

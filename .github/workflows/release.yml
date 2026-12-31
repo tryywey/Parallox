@@ -1,0 +1,69 @@
+name: Release Parallox
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New release tag, for example v1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: parallox-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Validate tag and select SDK
+        run: |
+          if ($env:TAG -cnotmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') { throw 'Invalid tag' }
+          git check-ref-format "refs/tags/$env:TAG"
+          if ($LASTEXITCODE) { throw 'Invalid tag' }
+          if ($env:TAG -cmatch '^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
+            "RELEASE_VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+          } else {
+            "RELEASE_VERSION=1.0.0-build.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+          }
+          '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' | Set-Content global.json -Encoding ascii
+          dotnet --version
+      - name: Build and check
+        run: |
+          dotnet build Parallox.sln -c Release
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run --project tests/Parallox.Checks -c Release
+      - name: Publish a self-contained Windows x64 executable
+        run: |
+          dotnet publish src/Parallox/Parallox.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false "-p:Version=$env:RELEASE_VERSION" "-p:Company=tryywey" "-p:RepositoryUrl=https://github.com/tryywey/Parallox" -o artifacts
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          $hash = (Get-FileHash artifacts/Parallox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Parallox.exe" | Set-Content artifacts/Parallox.exe.sha256 -Encoding ascii
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $refs = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$env:TAG" --jq '.[].ref'
+            if ($LASTEXITCODE) { throw 'Could not verify the tag.' }
+            if ($refs -contains "refs/tags/$env:TAG") { throw 'Manual releases need a new tag.' }
+          }
+          gh release create $env:TAG artifacts/Parallox.exe artifacts/Parallox.exe.sha256 --target $env:GITHUB_SHA --title "Parallox $env:TAG" --generate-notes

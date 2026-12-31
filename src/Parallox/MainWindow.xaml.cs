@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace Parallox;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsManager settings;
+    private readonly ProfileStore profiles;
+    private readonly MultiInstanceManager instances;
+    private readonly LaunchService launcher;
+    private readonly HandleHelper handles;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Forms.NotifyIcon tray;
+    private int second;
+    private bool exiting;
+    private bool showDownload;
+    private Preferences Pref => settings.Options;
+    private AccountItem[] Selected => Pref.Accounts.Where(a => AccountList.SelectedItems.Contains(a)).ToArray();
+    private AccountItem One => AccountList.SelectedItem as AccountItem;
+    private static readonly Brush Mint = new SolidColorBrush(Color.FromRgb(158, 212, 190));
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        settings = new SettingsManager();
+        profiles = new ProfileStore(settings);
+        instances = new MultiInstanceManager(settings);
+        handles = new HandleHelper(settings);
+        launcher = new LaunchService(settings, profiles, instances, handles);
+        launcher.Status += text => { Status(text); UpdateButtons(); };
+        launcher.MissingHandle += Missing;
+        launcher.Finished += () => { UpdateButtons(); if (exiting) Close(); };
+        instances.Restart += async request =>
+        {
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (!exiting && Pref.AutoRelaunch && Pref.Accounts.Contains(request.Account))
+                await launcher.Enqueue([request]);
+        };
+        Topmost = Pref.AlwaysOnTop;
+        SourceInitialized += (_, _) => DarkTitle(this);
+        WireAccounts();
+        WireTargets();
+        Refresh();
+        foreach (var a in Pref.Accounts.Where(a => Pref.LastSelected.Contains(a.Name))) AccountList.SelectedItems.Add(a);
+        BtnOptions.Click += (_, _) => Options();
+        BtnAll.Click += (_, _) =>
+        {
+            if (Selected.Length == Pref.Accounts.Count) AccountList.UnselectAll();
+            else AccountList.SelectAll();
+        };
+        BtnSaveAcc.Click += (_, _) => SaveAccount();
+        BtnNewLogin.Click += async (_, _) =>
+        {
+            if (!launcher.CanLaunch(1) || !Confirm("New account login",
+                "This clears the active Roblox session. Save your current profile before continuing.")) return;
+            await launcher.Enqueue([new Request(null, null, true)]);
+        };
+        BtnLaunchSelected.Click += (_, _) => LaunchSelected();
+        BtnQuickOpen.Click += async (_, _) =>
+        {
+            if (!int.TryParse(TxtCount.Text, out int count) || count is < 1 or > 10)
+            { Status("Enter a number from 1 to 10.", true); return; }
+            if (TryTarget(out var target)) await launcher.Enqueue(Enumerable.Repeat(new Request(null, target), count));
+        };
+        BtnKillAll.Click += (_, _) => CloseAll();
+        ActivePanel.MouseLeftButtonUp += (_, _) => ArrangePlayers("Grid");
+        ActivePanel.ToolTipOpening += (_, _) =>
+        {
+            var lines = MultiInstanceManager.Ids().Select(id =>
+            {
+                string name = instances.Active.TryGetValue(id, out var r) ? r.Account.Name : $"PID {id}";
+                return $"{name}   {Math.Max(0, RamHelper.GetPrivateWorkingSet(id)) / 1048576} MB";
+            }).ToArray();
+            ActivePanel.ToolTip = lines.Length == 0 ? "No active Roblox windows" : string.Join("\n", lines);
+        };
+        StatusText.MouseLeftButtonUp += (_, _) => { if (showDownload) Open(HandleHelper.DownloadUrl); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && Pref.MinimizeToTray) Hide();
+        };
+        Loaded += (_, _) =>
+        {
+            InitTray();
+            if (!HandleHelper.Available) Missing();
+            timer.Tick += (_, _) => Tick();
+            timer.Start();
+            Tick();
+        };
+    }
+
+    private static void DarkTitle(Window window)
+    {
+        int dark = 1;
+        NativeWin32.DwmSetWindowAttribute(new WindowInteropHelper(window).Handle, 20, ref dark, sizeof(int));
+    }
+
+    private void Status(string text, bool warning = false)
+    {
+        showDownload = false;
+        StatusText.Cursor = Cursors.Arrow;
+        StatusText.Text = text;
+        StatusText.ToolTip = text;
+        StatusText.Foreground = warning ? Brushes.BurlyWood : Mint;
+    }
+
+    private void Missing()
+    {
+        Status("Missing handle64.exe - click to download from Microsoft", true);
+        StatusText.ToolTip = "Extract handle64.exe next to Parallox.exe. Click to open Microsoft Sysinternals.";
+        StatusText.Cursor = Cursors.Hand;
+        showDownload = true;
+    }
+
+    private void Tick()
+    {
+        if (exiting) return;
+        try
+        {
+            int count = instances.Tick(++second);
+            ActiveText.Text = $"{count} active";
+            ActiveDot.Fill = count > 0 ? Mint : Brushes.DimGray;
+            BtnKillAll.IsEnabled = count > 0 || launcher.Busy;
+        }
+        catch (Exception ex) { settings.Log("Monitor: " + ex.GetType().Name); }
+    }
+
+    private void Refresh()
+    {
+        AccountList.ItemsSource = Pref.Accounts;
+        AccountList.Items.Refresh();
+        AccountsCount.Text = Pref.Accounts.Count.ToString();
+        EmptyHint.Visibility = Pref.Accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButtons();
+    }
+
+    private void UpdateButtons()
+    {
+        bool join = !string.IsNullOrWhiteSpace(TxtSvv.Text);
+        int count = Selected.Length;
+        BtnLaunchSelected.Content = launcher.Busy ? "Stop queue" :
+            count == 0 ? (join ? "Join" : "Select Accounts") :
+            $"{(join ? "Join" : "Launch")} ({count} {(count == 1 ? "Account" : "Accounts")})";
+        BtnLaunchSelected.IsEnabled = launcher.Busy || join || count > 0;
+        BtnLaunchSelected.Style = (Style)FindResource(launcher.Busy ? "StopBtn" : "AccentBtn");
+        BtnQuickOpen.IsEnabled = BtnSaveAcc.IsEnabled = BtnNewLogin.IsEnabled = !launcher.Busy;
+        SvvHint.Visibility = join ? Visibility.Collapsed : Visibility.Visible;
+        BtnClearSvv.Visibility = BtnSaveServer.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool TryTarget(out string target)
+    {
+        try { target = LaunchService.Target(TxtSvv.Text); return true; }
+        catch (FormatException ex) { target = null; Status(ex.Message, true); return false; }
+    }
+
+    private async void LaunchSelected()
+    {
+        if (launcher.Busy) { launcher.Stop(); return; }
+        if (!TryTarget(out var target)) return;
+        var selected = Selected;
+        if (selected.Length == 0 && target == null) return;
+        if (selected.Length == 1 && selected[0].IsRunning) { FocusPlayer(selected[0]); return; }
+        if (selected.Length > 0 && selected.All(a => a.IsRunning)) { Status("Selected accounts are already running."); return; }
+        Save();
+        await launcher.Enqueue(selected.Length == 0 ? [new Request(null, target)] :
+            selected.Where(a => !a.IsRunning).Select(a => new Request(a, target)));
+    }
+
+    private void Save()
+    {
+        Pref.LastSelected = Selected.Select(a => a.Name).ToArray();
+        Guard(settings.Save);
+    }
+
+    private void Guard(Action action)
+    {
+        try { action(); }
+        catch (Exception ex)
+        {
+            settings.Log("Operation failed: " + ex.GetType().Name);
+            Status("Operation failed: " + ex.GetType().Name, true);
+        }
+    }
+
+    private void Open(string path) => Guard(() => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }));
+
+    private void InitTray()
+    {
+        tray = new Forms.NotifyIcon
+        {
+            Text = "Parallox", Visible = Pref.MinimizeToTray,
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath),
+            ContextMenuStrip = new Forms.ContextMenuStrip()
+        };
+        tray.DoubleClick += (_, _) => RestoreWindow();
+        tray.ContextMenuStrip.Items.Add("Show Parallox", null, (_, _) => RestoreWindow());
+        tray.ContextMenuStrip.Items.Add("Close all players", null, (_, _) => CloseAll());
+        tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => Close());
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        exiting = true;
+        timer.Stop();
+        if (launcher.Busy)
+        {
+            e.Cancel = true;
+            launcher.Stop();
+            return;
+        }
+        Save();
+        launcher.ResetDefaults();
+        tray?.Dispose();
+        instances.Dispose();
+        base.OnClosing(e);
+    }
+}

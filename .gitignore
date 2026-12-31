@@ -1,0 +1,41 @@
+# IDEs and build outputs
+.vs/
+.vscode/
+.idea/
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+*.pdb
+*.nupkg
+*.zip
+*.rar
+
+# Local application state
+Profiles/
+config.json
+servers.json
+*.log
+*.bak*
+*.tmp
+*.dat
+*.dmp
+Roblox-Diagnostics.txt
+appStorage.json
+GlobalBasicSettings_*.xml
+ClientAppSettings.json
+.env*
+*.pfx
+*.key
+
+# Third-party utilities and local builds
+handle64.exe
+handle.exe
+handle64a.exe
+*.exe
+*.dll
+Thumbs.db
+Desktop.ini
