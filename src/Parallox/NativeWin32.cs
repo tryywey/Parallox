@@ -91,4 +91,40 @@ public static class NativeWin32 {
     [DllImport("user32.dll")]
     public static extern uint GetDpiForSystem();
 
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_POWER_THROTTLING_STATE {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessInformation(
+        IntPtr hProcess, int ProcessInformationClass,
+        ref PROCESS_POWER_THROTTLING_STATE ProcessInformation, int ProcessInformationSize);
+
+    public static void SetEfficiencyMode(int pid, bool enabled) {
+        IntPtr h = OpenProcess(0x0200, false, pid); // PROCESS_SET_INFORMATION
+        if (h == IntPtr.Zero) return;
+        try {
+            var state = new PROCESS_POWER_THROTTLING_STATE {
+                Version = 1,
+                ControlMask = 1, // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+                StateMask = enabled ? 1u : 0u
+            };
+            SetProcessInformation(h, 4, ref state, Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+        } catch (EntryPointNotFoundException) {
+        } finally {
+            CloseHandle(h);
+        }
+    }
 }

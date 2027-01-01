@@ -110,4 +110,15 @@ internal static class SmallWindowLayout
         }
         catch (EntryPointNotFoundException) { return 1.0; }
     }
+
+    internal static double WindowDpiScale(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return PrimaryDpiScale();
+        try
+        {
+            uint dpi = NativeWin32.GetDpiForWindow(hwnd);
+            return dpi > 0 ? dpi / 96.0 : PrimaryDpiScale();
+        }
+        catch (EntryPointNotFoundException) { return PrimaryDpiScale(); }
+    }
 }

@@ -191,8 +191,10 @@ public partial class MainWindow
         if (id == 0) return;
         using var player = MultiInstanceManager.Player(id);
         if (player == null) return;
-        NativeWin32.ShowWindow(player.MainWindowHandle, 9);
-        NativeWin32.SetForegroundWindow(player.MainWindowHandle);
+        IntPtr hwnd = player.MainWindowHandle;
+        if (hwnd == IntPtr.Zero) return;
+        if (NativeWin32.IsIconic(hwnd)) NativeWin32.ShowWindow(hwnd, 9);
+        NativeWin32.SetForegroundWindow(hwnd);
     }
 
     private void ArrangePlayers(string mode)

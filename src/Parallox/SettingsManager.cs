@@ -49,7 +49,17 @@ internal sealed class SettingsManager
     private T Read<T>(string name) where T : class, new()
     {
         string path = Path.Combine(Root, name);
-        return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? new T() : new T();
+        if (!File.Exists(path)) return new T();
+        try
+        {
+            return JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? new T();
+        }
+        catch (JsonException)
+        {
+            try { File.Copy(path, path + ".corrupt", true); } catch { }
+            Log($"Recovered corrupt {name}");
+            return new T();
+        }
     }
 
     internal void Save() => Write(Path.Combine(Root, "config.json"), JsonSerializer.Serialize(Options, Json));
@@ -172,8 +182,11 @@ internal sealed class SettingsManager
         {
             string file = Path.Combine(folder, "ClientSettings", "ClientAppSettings.json");
             if (limit == 0 && !File.Exists(file)) continue;
-            var flags = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file))?.AsObject()
-                ?? throw new InvalidDataException("Invalid client settings") : new JsonObject();
+            var docOpts = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+            var flags = File.Exists(file)
+                ? JsonNode.Parse(File.ReadAllText(file), documentOptions: docOpts)?.AsObject()
+                    ?? throw new InvalidDataException("Invalid client settings")
+                : new JsonObject();
             const string key = "DFIntTaskSchedulerTargetFps";
             if (limit > 0) flags[key] = limit;
             else if (!flags.Remove(key)) continue;

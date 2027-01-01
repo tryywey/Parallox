@@ -17,11 +17,13 @@ internal sealed class MultiInstanceManager : IDisposable
     private readonly List<Mutex> held = [];
     private readonly Dictionary<int, Request> active = [];
     private readonly HashSet<int> synced = [];
+    private readonly HashSet<int> throttled = [];
     private readonly Dictionary<int, DateTime> smallSince = [];
     private readonly Dictionary<int, Rectangle> normalRects = [];
     private readonly Dictionary<Guid, Queue<DateTime>> crashes = [];
     internal event Action<Request> Restart;
     internal IReadOnlyDictionary<int, Request> Active => active;
+    internal Func<(Rectangle Area, double DpiScale)> MonitorProvider { get; set; }
 
     internal MultiInstanceManager(SettingsManager settings)
     {
@@ -121,13 +123,16 @@ internal sealed class MultiInstanceManager : IDisposable
         if (width > 0 && height > 0) normalRects[id] = new Rectangle(r.Left, r.Top, width, height);
     }
 
+    private (Rectangle Area, double DpiScale) CurrentMonitor() =>
+        MonitorProvider?.Invoke() ?? (SmallWindowLayout.PrimaryWorkArea(), SmallWindowLayout.PrimaryDpiScale());
+
     private void RestoreNormal(int id)
     {
         normalRects.TryGetValue(id, out var saved);
         normalRects.Remove(id);
         using var p = Player(id);
         if (p == null || p.MainWindowHandle == IntPtr.Zero) return;
-        var area = SmallWindowLayout.PrimaryWorkArea();
+        var area = CurrentMonitor().Area;
         PlaceWindow(p.MainWindowHandle, SmallWindowLayout.RestoreRect(saved, area));
     }
 
@@ -149,8 +154,8 @@ internal sealed class MultiInstanceManager : IDisposable
     {
         var ordered = OrderedSmallActive();
         if (ordered.Length == 0) return;
-        var slots = SmallWindowLayout.StackSlots(
-            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        var monitor = CurrentMonitor();
+        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale);
         for (int i = 0; i < ordered.Length; i++)
         {
             using var p = Player(ordered[i].Key);
@@ -173,8 +178,8 @@ internal sealed class MultiInstanceManager : IDisposable
         var ordered = OrderedSmallActive();
         int index = Array.FindIndex(ordered, x => x.Key == id);
         if (index < 0) return;
-        var slots = SmallWindowLayout.StackSlots(
-            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        var monitor = CurrentMonitor();
+        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale);
         var slot = slots[index];
         if (r.Left == slot.X && r.Top == slot.Y && width == slot.Width && height == slot.Height) return;
         PlaceWindow(hwnd, slot);
@@ -190,6 +195,7 @@ internal sealed class MultiInstanceManager : IDisposable
     internal int Tick(int second)
     {
         var ids = Ids();
+        throttled.RemoveWhere(id => !ids.Contains(id));
         foreach (var (id, request) in active.ToArray())
         {
             var account = request.Account;
@@ -245,10 +251,22 @@ internal sealed class MultiInstanceManager : IDisposable
         foreach (var entry in entries)
         {
             using var p = Player(entry.Id);
-            var priority = settings.Options.LowerCpuExtra && primary != entry.Id
-                ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal;
+            bool throttle = settings.Options.LowerCpuExtra && primary != entry.Id;
+            var priority = throttle ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal;
             try { if (p != null && p.PriorityClass != priority) p.PriorityClass = priority; }
             catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+            if (throttle)
+            {
+                if (!throttled.Contains(entry.Id))
+                {
+                    NativeWin32.SetEfficiencyMode(entry.Id, true);
+                    throttled.Add(entry.Id);
+                }
+            }
+            else if (throttled.Remove(entry.Id))
+            {
+                NativeWin32.SetEfficiencyMode(entry.Id, false);
+            }
         }
     }
 
@@ -260,6 +278,7 @@ internal sealed class MultiInstanceManager : IDisposable
         synced.Remove(id);
         smallSince.Remove(id);
         normalRects.Remove(id);
+        throttled.Remove(id);
     }
 
     public void Dispose()

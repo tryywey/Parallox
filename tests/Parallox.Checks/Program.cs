@@ -191,6 +191,34 @@ internal static class Program
             for (int i = 0; i < 210; i++) settings.Log("test");
             Check(File.ReadLines(Path.Combine(dir, "debug.log")).Count() <= 200, "Log rotation");
 
+            string corruptDir = Path.Combine(dir, "CorruptSettings");
+            Directory.CreateDirectory(corruptDir);
+            string corruptConfig = Path.Combine(corruptDir, "config.json");
+            File.WriteAllText(corruptConfig, "{ not valid json");
+            var recoveredSettings = new SettingsManager(corruptDir, corruptDir, corruptDir);
+            Check(recoveredSettings.Options.DefaultFps == 60 && recoveredSettings.Options.DelaySeconds == 4 &&
+                recoveredSettings.Options.Accounts.Count == 0 &&
+                File.Exists(corruptConfig + ".corrupt") &&
+                File.ReadAllText(corruptConfig + ".corrupt") == "{ not valid json" &&
+                File.ReadAllText(Path.Combine(corruptDir, "debug.log")).Contains("Recovered corrupt config.json"),
+                "Corrupt config recovery");
+
+            string commentGame = Path.Combine(dir, "CommentedFastFlags");
+            string commentRoot = Path.Combine(commentGame, "Parallox");
+            string commentLocal = Path.Combine(commentGame, "Local");
+            string commentPlayer = Path.Combine(commentGame, "RobloxPlayerBeta.exe");
+            string commentFlags = Path.Combine(commentGame, "ClientSettings", "ClientAppSettings.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(commentFlags));
+            File.WriteAllText(commentFlags,
+                "{\n  // FastFlags comment\n  \"other\": true,\n  \"nested\": { \"a\": 1, },\n}");
+            var commentSettings = new SettingsManager(commentRoot, commentGame, commentLocal);
+            commentSettings.Apply(commentPlayer, new AccountItem { FpsLimit = 45 });
+            var commented = JsonNode.Parse(File.ReadAllText(commentFlags)).AsObject();
+            Check(commented["DFIntTaskSchedulerTargetFps"]?.GetValue<int>() == 45 &&
+                commented["other"]?.GetValue<bool>() == true &&
+                commented["nested"]?["a"]?.GetValue<int>() == 1,
+                "Apply preserves commented FastFlags with trailing commas");
+
             // Profile naming checks use temporary files only; the real Roblox folder is never touched.
             string storage = Path.Combine(dir, "LocalStorage", "appStorage.json");
             Directory.CreateDirectory(Path.GetDirectoryName(storage));

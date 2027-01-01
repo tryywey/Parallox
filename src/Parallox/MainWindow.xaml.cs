@@ -37,6 +37,12 @@ public partial class MainWindow : Window
         settings = new SettingsManager();
         profiles = new ProfileStore(settings);
         instances = new MultiInstanceManager(settings);
+        instances.MonitorProvider = () =>
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            var area = hwnd != IntPtr.Zero ? FormsArea() : SmallWindowLayout.PrimaryWorkArea();
+            return (area, SmallWindowLayout.WindowDpiScale(hwnd));
+        };
         handles = new HandleHelper(settings);
         launcher = new LaunchService(settings, profiles, instances, handles);
         launcher.Status += text => { Status(text); UpdateButtons(); };
@@ -72,7 +78,7 @@ public partial class MainWindow : Window
         {
             if (!int.TryParse(TxtCount.Text, out int count) || count is < 1 or > 10)
             { Status("Enter a number from 1 to 10.", true); return; }
-            if (TryTarget(out var target)) await launcher.Enqueue(Enumerable.Repeat(new Request(null, target), count));
+            await launcher.Enqueue(Enumerable.Repeat(new Request(null, null), count));
         };
         BtnKillAll.Click += (_, _) => CloseAll();
         ActivePanel.MouseLeftButtonUp += (_, _) => ArrangePlayers("Grid");
@@ -245,7 +251,7 @@ public partial class MainWindow : Window
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => Close());
     }
 
-    private void RestoreWindow()
+    internal void RestoreWindow()
     {
         Show();
         WindowState = WindowState.Normal;

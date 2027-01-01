@@ -227,7 +227,7 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         if (request.Target == null) settingsGuard.HomeLaunched(id, account);
         instances.Track(id, request);
         settings.Log($"Spawned PID={id}");
-        await Task.Delay(TimeSpan.FromSeconds(Math.Max(request.Target == null ? 4 : 7, settings.Options.DelaySeconds)), token);
+        await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(settings.Options.DelaySeconds, 1, 30)), token);
         if (HandleHelper.Available) await handles.Unlock("FinishStep", token);
     }
 

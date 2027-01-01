@@ -1,0 +1,3142 @@
+﻿===== README.md =====
+# Parallox
+
+[![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-9ED4BE?style=flat-square)](https://github.com/tryywey/Parallox/releases)
+[![Runtime](https://img.shields.io/badge/.NET-8%20Desktop-9ED4BE?style=flat-square)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)
+[![License](https://img.shields.io/badge/License-Personal%20Use%20Only-1C1C1C?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/tryywey/Parallox?style=flat-square&color=9ED4BE)](https://github.com/tryywey/Parallox/releases)
+
+A lightweight Windows desktop launcher for running and managing multiple Roblox accounts side by side.
+
+![Parallox UI Preview](docs/preview.png)
+
+*Rendered from the WPF layout using sample profiles.*
+
+## Features
+
+- **Multi-instance launching:** Run multiple desktop Roblox windows in order without closing active sessions.
+- **Per-account settings:** Set individual FPS caps (5â€“240), graphics quality (`Auto` or levels 1â€“10), audio mute, and custom notes.
+- **Direct server joining:** Launch straight into a Place ID, game URL, private/VIP server link, or `PlaceID:JobID`â€”and bookmark frequent destinations.
+- **Bootstrapper friendly:** Automatically uses Fishstrap or Bloxstrap for the first window when installed, with fallback support for Voidstrap and standard desktop Roblox.
+- **Window & background controls:** Built-in window layouts, always-on-top, system tray mode, lower CPU priority for extra tabs, and auto-relaunch for closed windows.
+- **Local-only privacy:** No DLL injection, no memory patching, no cookie parsing, and no telemetry.
+
+## Setup
+
+1. Make sure you are on **Windows 10 or 11 (x64)** with the desktop Roblox player installed (launch it once so installation completes; the Microsoft Store version is not supported).
+2. Download `Parallox.exe` (~1â€“2 MB) from [**GitHub Releases**](https://github.com/tryywey/Parallox/releases). It requires the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0); Windows will also prompt you to download it on first run if it is missing.
+3. Install the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) if you do not already have it (Windows will also prompt you to download it on first launch).
+4. *(Required for multiple windows)* Download [**Handle** from Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/handle), extract the archive, and place `handle64.exe` in the same folder as `Parallox.exe`.
+   - You can still launch a single window without Handle. If it is missing, clicking the warning banner in the app (or **Options â†’ Tools**) opens Microsoft's download page directly.
+   - Please review Microsoft's Sysinternals license before use; Parallox invokes Handle with `-accepteula`.
+5. Run `Parallox.exe` under your Windows user account. Administrator permission is requested so Handle can unlock multi-instance handles.
+
+## Quick Start
+
+1. **Save your accounts:** Log into Roblox normally, then click **Save** in Parallox and give the profile a name. To add another account, click **New** (this clears the active local login so you can sign in to the next one), then **Save** again.
+2. **Launch or Join:** Check the accounts you want in the left list. Leave the server box empty to open the home screen, or paste a Place ID / VIP link / `PlaceID:JobID` to join directly.
+3. **Customize per profile:** Right-click any account (or select multiple accounts at once) to set a **Main** profile, mute audio, toggle **Small Window** (a compact alt kept in a right-edge stack that normal layouts skip), edit notes, or configure **FPS** and **Graphics**. When a profile is running, **Focus**, **Relaunch**, and **Close** appear in the menu.
+4. **Global tweaks:** Open **Options** in the bottom-right corner for default FPS/Graphics, launch delay, window layouts, tray mode, CPU priority, auto-relaunch, and **Tools** (log cleanup, desktop shortcut, handle unlock).
+
+> **Tip:** Parallox waits for each new window to stabilize before launching the next one. If your PC is slower and windows overlap, increase **Launch delay** in **Options**.
+
+## FAQ
+
+### Why does Windows SmartScreen or my antivirus flag `Parallox.exe`?
+
+This is a common **false positive** for independent Windows apps. It happens for two reasons:
+
+1. **No paid code-signing certificate:** `Parallox.exe` is not digitally signed with an EV certificate (which costs hundreds of dollars per year), so Windows SmartScreen automatically shows *"Windows protected your PC"* for new releases with low download history.
+2. **Multi-instance behavior:** Parallox requests Administrator privileges and invokes Microsoft Sysinternals `handle64.exe` to unlock Roblox's singleton handles, which some antivirus heuristics treat as suspicious.
+
+**You do not need to blindly trust the binary:**
+- All source code in this repository is publicly readable.
+- Official releases are built automatically by **GitHub Actions** (you can inspect the build log in the **Actions** tab and verify the `.sha256` checksum).
+- If you prefer, you can inspect the code and compile it yourself using the **.NET 8 SDK**.
+
+If you downloaded `Parallox.exe` directly from [**github.com/tryywey/Parallox/releases**](https://github.com/tryywey/Parallox/releases) and verified the checksum, click **More info â†’ Run anyway** on the SmartScreen prompt. Never bypass security warnings for copies downloaded from YouTube, Discord, or third-party mirrors.
+
+<details>
+<summary><strong>Verify Release Checksum (Optional)</strong></summary>
+
+Download both `Parallox.exe` and `Parallox.exe.sha256` from the same release, then run this in PowerShell inside that folder:
+
+```powershell
+$expected = ((Get-Content -LiteralPath .\Parallox.exe.sha256 -Raw).Trim() -split '\s+')[0]$actual = (Get-FileHash -LiteralPath .\Parallox.exe -Algorithm SHA256).Hash
+if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $expected -ne$actual) {
+    throw 'Checksum mismatch. Do not run this file.'
+}
+'Checksum matches.'
+```
+
+</details>
+
+<details>
+<summary><strong>Privacy, Security & Technical Details</strong></summary>
+
+- **How accounts are stored:** All data is saved locally under `%LOCALAPPDATA%\Parallox`. Saving a profile takes a local snapshot of Roblox's current session files protected by Windows DPAPI (scoped to your Windows user). Parallox never parses login cookies, reads browser cookies, or sends anything online.
+- **Keep local files private:** DPAPI does not protect against other programs running under your own Windows account. Never share your `Profiles` folder, saved server links, settings, or logs. The rolling debug log keeps at most 200 lines and omits account names, raw command lines, and server URLs.
+- **Shared settings:** Parallox adjusts `SavedQualityLevel` (leaving `GraphicsMode` untouched) and FPS cap values before each launch, then restores defaults once the launch queue finishes. For Home-screen launches (empty Place ID), the profile's settings stay applied while those Roblox windows remain open so the game picked from Home keeps them. If a crash interrupts a batch, your Main profile and default settings are restored on the next clean run. Auto-relaunch stops after 3 attempts per profile within 5 minutes.
+- **Hyperion & Compatibility:** Parallox uses Windows named synchronization objects and Microsoft's external Handle utility. It does not inject DLLs, patch Roblox, or bypass Hyperion. Because closing system handles can occasionally cause instability and Roblox updates can change client behavior, compatibility is not guaranteed. Follow Roblox's Terms of Use and only use accounts you own.
+- **Disclaimer:** Parallox is an independent project and is not affiliated with Roblox, Microsoft, Fishstrap, Bloxstrap, or Voidstrap.
+
+</details>
+
+<details>
+<summary><strong>Build & Test from Source</strong></summary>
+
+Requires the **.NET 8 SDK** on Windows x64:
+
+```powershell
+dotnet build Parallox.sln -c Release
+dotnet run --project tests/Parallox.Checks -c Release
+```
+
+The automated checks use temporary sample data and do not launch Roblox, call Handle, or touch saved profiles.
+
+</details>
+
+## License
+
+Copyright (c) 2026 **tryywey**. All rights reserved.
+
+This repository is **source-available** for inspection. Official releases are free for **personal, non-commercial use only**. Copying, modifying, redistributing, re-uploading, reselling, or using Parallox in paid services without prior written permission is prohibited. See [LICENSE](LICENSE) for full terms.
+===== AccountItem.cs =====
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+namespace Parallox;
+public class AccountItem : INotifyPropertyChanged {
+    public Guid Id { get; set; } = Guid.NewGuid();
+    private string _name = "";
+    private string _note = "";
+    private string _savedText = "";
+    private int _fpsLimit = 0;
+    private int _graphicsLevel = -1;
+    private bool _isRunning = false;
+    private bool _isMain = false;
+    private bool _isMuted = false;
+    private bool _isSmallWindow = false;
+
+    public string Name {
+        get { return _name; }
+        set { _name = value; OnPropertyChanged("Name"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    public string Note {
+        get { return _note; }
+        set { _note = value; OnPropertyChanged("Note"); NotifyMetaChanged(); }
+    }
+
+    public string SavedText {
+        get { return _savedText; }
+        set { _savedText = value; OnPropertyChanged("SavedText"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    public int FpsLimit {
+        get { return _fpsLimit; }
+        set { _fpsLimit = value; OnPropertyChanged("FpsLimit"); NotifyMetaChanged(); }
+    }
+
+    public int GraphicsLevel {
+        get { return _graphicsLevel; }
+        set { _graphicsLevel = value; OnPropertyChanged("GraphicsLevel"); NotifyMetaChanged(); }
+    }
+
+    private void NotifyMetaChanged() {
+        OnPropertyChanged("SubLabel");
+        OnPropertyChanged("HasSubLabel");
+        OnPropertyChanged("HasMainSeparator");
+        OnPropertyChanged("HasMetaText");
+        OnPropertyChanged("HasRowMeta");
+        OnPropertyChanged("RowToolTip");
+    }
+    private string GraphicsLabel {
+        get { return _graphicsLevel == 0 ? "Gfx Auto" : "Gfx " + _graphicsLevel; }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsRunning {
+        get { return _isRunning; }
+        set { _isRunning = value; OnPropertyChanged("IsRunning"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    public bool IsMain {
+        get { return _isMain; }
+        set {
+            _isMain = value;
+            OnPropertyChanged("IsMain");
+            OnPropertyChanged("HasMainSeparator");
+            OnPropertyChanged("HasMetaText");
+            OnPropertyChanged("HasRowMeta");
+            OnPropertyChanged("RowToolTip");
+        }
+    }
+
+    public bool IsMuted {
+        get { return _isMuted; }
+        set { _isMuted = value; OnPropertyChanged("IsMuted"); OnPropertyChanged("HasRowMeta"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    public bool IsSmallWindow {
+        get { return _isSmallWindow; }
+        set { _isSmallWindow = value; OnPropertyChanged("IsSmallWindow"); OnPropertyChanged("HasRowMeta"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    // Metadata text excludes the Main badge so the UI can color Main and details separately.
+    public string SubLabel {
+        get {
+            List<string> parts = new List<string>();
+            if (_fpsLimit > 0) parts.Add(_fpsLimit + " FPS");
+            if (_graphicsLevel >= 0) parts.Add(GraphicsLabel);
+            if (!string.IsNullOrWhiteSpace(_note)) parts.Add(_note.Trim());
+            return string.Join(" \u00B7 ", parts);
+        }
+    }
+
+    public bool HasSubLabel {
+        get { return _fpsLimit > 0 || _graphicsLevel >= 0 || !string.IsNullOrWhiteSpace(_note); }
+    }
+
+    public bool HasMainSeparator {
+        get { return _isMain && HasSubLabel; }
+    }
+
+    public bool HasMetaText {
+        get { return _isMain || HasSubLabel; }
+    }
+
+    public bool HasRowMeta {
+        get { return HasMetaText || _isMuted || _isSmallWindow; }
+    }
+
+    public string RowToolTip {
+        get {
+            List<string> lines = new List<string>();
+            lines.Add(_isMain ? (_name + " (Main)") : _name);
+            if (!string.IsNullOrWhiteSpace(_savedText)) lines.Add(_savedText);
+            List<string> tags = new List<string>();
+            if (_isRunning) tags.Add("Running");
+            if (_fpsLimit > 0) tags.Add("FPS cap: " + _fpsLimit);
+            if (_graphicsLevel >= 0) tags.Add(GraphicsLabel);
+            if (_isMuted) tags.Add("Audio muted");
+            if (_isSmallWindow) tags.Add("Small Window");
+            if (tags.Count > 0) lines.Add(string.Join(" \u00B7 ", tags));
+            if (!string.IsNullOrWhiteSpace(_note)) lines.Add("Note: " + _note.Trim());
+            return string.Join("\n", lines);
+        }
+    }
+
+    public event PropertyChangedEventHandler PropertyChanged;
+    private void OnPropertyChanged(string prop) {
+        var h = PropertyChanged;
+        if (h != null) h(this, new PropertyChangedEventArgs(prop));
+    }
+}
+
+===== App.xaml =====
+<Application x:Class="Parallox.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose"/>
+
+===== App.xaml.cs =====
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace Parallox;
+
+public partial class App : Application
+{
+    private Mutex instance;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        instance = new Mutex(false, @"Local\Parallox.Desktop", out bool first);
+        if (!first)
+        {
+            MessageBox.Show("Parallox is already open. Check the notification area.", "Parallox");
+            Shutdown();
+            return;
+        }
+        try
+        {
+            MainWindow = new MainWindow();
+            MainWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Startup failed. Check the local settings and access permissions.\n" +
+                ex.GetType().Name, "Parallox");
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        instance?.Dispose();
+        base.OnExit(e);
+    }
+}
+
+===== AudioHelper.cs =====
+using System;
+using System.Runtime.InteropServices;
+namespace Parallox;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+internal class MMDeviceEnumeratorCom {}
+
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IMMDeviceEnumerator {
+    [PreserveSig] int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IntPtr ppDevices);
+    [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
+}
+
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IMMDevice {
+    [PreserveSig] int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+}
+
+[ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionManager2 {
+    [PreserveSig] int GetAudioSessionControl(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr SessionControl);
+    [PreserveSig] int GetSimpleAudioVolume(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr AudioVolume);
+    [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator SessionEnum);
+}
+
+[ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionEnumerator {
+    [PreserveSig] int GetCount(out int SessionCount);
+    [PreserveSig] int GetSession(int SessionCount, out IAudioSessionControl Session);
+}
+
+[ComImport, Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionControl {}
+
+[ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionControl2 {
+    [PreserveSig] int GetState(out int pRetVal);
+    [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+    [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+    [PreserveSig] int GetGroupingParam(out Guid pRetVal);
+    [PreserveSig] int SetGroupingParam(ref Guid Override, ref Guid EventContext);
+    [PreserveSig] int RegisterAudioSessionNotification(IntPtr NewNotifications);
+    [PreserveSig] int UnregisterAudioSessionNotification(IntPtr NewNotifications);
+    [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig] int GetProcessId(out uint pRetVal);
+    [PreserveSig] int IsSystemSoundsSession();
+    [PreserveSig] int SetDuckingPreference(bool optOut);
+}
+
+[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface ISimpleAudioVolume {
+    [PreserveSig] int SetMasterVolume(float fLevel, ref Guid EventContext);
+    [PreserveSig] int GetMasterVolume(out float pfLevel);
+    [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid EventContext);
+    [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+}
+
+public static class AudioHelper {
+    public static bool SetProcessMute(int pid, bool mute) {
+        IMMDeviceEnumerator enumerator = null;
+        IMMDevice device = null;
+        object mgrObj = null;
+        IAudioSessionEnumerator sessionEnum = null;
+        bool applied = false;
+        try {
+            enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorCom());
+            if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null) return false;
+
+            Guid iidMgr = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+            if (device.Activate(ref iidMgr, 23, IntPtr.Zero, out mgrObj) != 0 || mgrObj == null) return false;
+
+            IAudioSessionManager2 mgr = (IAudioSessionManager2)mgrObj;
+            if (mgr.GetSessionEnumerator(out sessionEnum) != 0 || sessionEnum == null) return false;
+
+            int count = 0;
+            sessionEnum.GetCount(out count);
+            for (int i = 0; i < count; i++) {
+                IAudioSessionControl ctl = null;
+                try {
+                    if (sessionEnum.GetSession(i, out ctl) == 0 && ctl != null) {
+                        IAudioSessionControl2 ctl2 = ctl as IAudioSessionControl2;
+                        if (ctl2 != null) {
+                            uint spid = 0;
+                            if (ctl2.GetProcessId(out spid) == 0 && (int)spid == pid) {
+                                ISimpleAudioVolume vol = ctl as ISimpleAudioVolume;
+                                if (vol != null) {
+                                    Guid ctx = Guid.Empty;
+                                    if (vol.SetMute(mute, ref ctx) == 0) {
+                                        applied = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    if (ctl != null) Marshal.ReleaseComObject(ctl);
+                }
+            }
+        } catch {
+            return false;
+        } finally {
+            if (sessionEnum != null) Marshal.ReleaseComObject(sessionEnum);
+            if (mgrObj != null) Marshal.ReleaseComObject(mgrObj);
+            if (device != null) Marshal.ReleaseComObject(device);
+            if (enumerator != null) Marshal.ReleaseComObject(enumerator);
+        }
+        return applied;
+    }
+}
+
+===== HandleHelper.cs =====
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Parallox;
+
+internal sealed class HandleHelper(SettingsManager settings)
+{
+    internal const string DownloadUrl = "https://learn.microsoft.com/en-us/sysinternals/downloads/handle";
+    private static readonly string Tool = Path.Combine(AppContext.BaseDirectory, "handle64.exe");
+    internal static bool Available => File.Exists(Tool);
+    private static readonly string[] Queries =
+        ["ROBLOX_singleton", "RBXMAINWND", "RobloxPlayerBeta.exe.mtx", "RobloxPlayerBeta.exe.shm"];
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private const RegexOptions Flags = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+    internal static (int Pid, string Hex)? Parse(string line)
+    {
+        var m = Regex.Match(line,
+            @"^\s*RobloxPlayerBeta\.exe\s+pid:\s*(\d+)\s+type:\s*(\S+)\s+([0-9A-F]+):\s*(?:\\Sessions\\\d+)?\\BaseNamedObjects\\([^\\]+?)\s*$", Flags);
+        if (!m.Success || !int.TryParse(m.Groups[1].Value, out int pid) || pid <= 0) return null;
+        string type = m.Groups[2].Value.ToLowerInvariant();
+        string name = m.Groups[4].Value;
+        bool allowed = type switch
+        {
+            "event" => name.Equals("ROBLOX_singletonEvent", StringComparison.OrdinalIgnoreCase),
+            "mutant" => name.Equals("ROBLOX_singletonMutex", StringComparison.OrdinalIgnoreCase)
+                || Regex.IsMatch(name, @"(?:^|_)RobloxPlayerBeta\.exe\.mtx$", Flags),
+            "section" => Regex.IsMatch(name, @"^RBXMAINWND-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$", Flags)
+                || Regex.IsMatch(name, @"(?:^|_)RobloxPlayerBeta\.exe\.shm$", Flags),
+            _ => false
+        };
+        string hex = m.Groups[3].Value.TrimStart('0').ToUpperInvariant();
+        return allowed && hex.Length != 0 ? (pid, hex) : null;
+    }
+
+    private static async Task<string> Run(string args, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var process = Process.Start(new ProcessStartInfo(Tool, "-accepteula " + args)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false, CreateNoWindow = true
+        });
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited) process.Kill();
+            token.ThrowIfCancellationRequested();
+            throw new TimeoutException("Handle timed out.");
+        }
+        return await stdout + "\n" + await stderr;
+    }
+
+    internal async Task<int> Unlock(string action, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        int closed = 0;
+        var found = new List<string>();
+        try
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1)
+                {
+                    if (closed == 0) break;
+                    await Task.Delay(400, token);
+                }
+                var pairs = new HashSet<(int Pid, string Hex)>();
+                foreach (string query in Queries)
+                {
+                    string result = await Run("-a -p RobloxPlayerBeta " + query, token);
+                    foreach (string line in result.Split('\n'))
+                        if (Parse(line) is { } pair) pairs.Add(pair);
+                }
+                foreach (var pair in pairs)
+                {
+                    found.Add($"{pair.Pid}:{pair.Hex}");
+                    if (!MultiInstanceManager.IsPlayer(pair.Pid)) continue;
+                    var result = await Run($"-c {pair.Hex} -p {pair.Pid} -y", token);
+                    if (result.Contains("Handle closed", StringComparison.OrdinalIgnoreCase)) closed++;
+                }
+            }
+            return closed;
+        }
+        finally
+        {
+            gate.Release();
+            settings.Log($"Unlock action={action} closed={closed} found=[{string.Join(",", found)}]");
+        }
+    }
+}
+
+===== LaunchService.cs =====
+using Microsoft.Win32;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using static Parallox.SettingsManager;
+
+namespace Parallox;
+
+internal sealed class LaunchService(SettingsManager settings, ProfileStore profiles,
+    MultiInstanceManager instances, HandleHelper handles)
+{
+    private readonly Queue<Request> pending = new();
+    private readonly LaunchSettingsGuard settingsGuard = new();
+    private CancellationTokenSource current;
+    private string lastPlayer;
+    internal bool Busy => current != null;
+    internal event Action<string> Status;
+    internal event Action MissingHandle;
+    internal event Action Finished;
+
+    internal static string Target(string text)
+    {
+        string s = text.Trim();
+        if (s.Length == 0) return null;
+        if (Regex.IsMatch(s, @"^roblox://[^\s""<>]+$", RegexOptions.IgnoreCase)) return s;
+        var game = Regex.Match(s, @"games/(\d+)", RegexOptions.IgnoreCase);
+        var vip = Regex.Match(s, @"[?&]privateServerLinkCode=([\w-]+)", RegexOptions.IgnoreCase);
+        if (game.Success && vip.Success) return $"roblox://placeId={game.Groups[1]}&linkCode={vip.Groups[1]}";
+        var share = Regex.Match(s, @"[?&]code=([\w-]+)", RegexOptions.IgnoreCase);
+        if (share.Success) return $"roblox://navigation/share_links?code={share.Groups[1]}&type=Server";
+        if (game.Success) return "roblox://placeId=" + game.Groups[1];
+        var id = Regex.Match(s, @"^(\d{5,})(?:\s*[:/\s]\s*([A-Za-z0-9-]{8,}))?$");
+        if (!id.Success) throw new FormatException("Invalid game link, Place ID or Job ID.");
+        return "roblox://placeId=" + id.Groups[1] +
+            (id.Groups[2].Success ? "&gameInstanceId=" + id.Groups[2] : "");
+    }
+
+    internal static string GetFishstrapExe() => Bootstrappers.Take(2)
+        .Select(x => Path.Combine(Local, x, x + ".exe")).FirstOrDefault(File.Exists);
+
+    private static string Newest(IEnumerable<string> roots)
+    {
+        var candidates = new List<FileInfo>();
+        foreach (string root in roots)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                candidates.AddRange(Directory.GetDirectories(root, "version-*")
+                    .Select(d => new FileInfo(Path.Combine(d, "RobloxPlayerBeta.exe"))).Where(f => f.Exists));
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
+        }
+        return candidates.OrderByDescending(x => x.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+    }
+
+    internal static string GetRobloxExe()
+    {
+        foreach (int pid in MultiInstanceManager.Ids())
+        {
+            try
+            {
+                using var process = MultiInstanceManager.Player(pid);
+                var path = process?.MainModule?.FileName;
+                if (File.Exists(path)) return path;
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        }
+        foreach (var bs in Bootstrappers)
+        {
+            var path = SettingsManager.ActiveVersionExe(Local, bs)
+                ?? Newest([Path.Combine(Local, bs, "Versions")]);
+            if (path != null) return path;
+        }
+        var roots = new List<string>();
+        foreach (var root in new[] { Local, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
+        {
+            try { roots.AddRange(Directory.GetDirectories(root, "Roblox*").Select(x => Path.Combine(x, "Versions"))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        var standard = Newest(roots);
+        if (standard != null) return standard;
+        foreach (string root in new[] { @"HKEY_CURRENT_USER\Software\Classes", "HKEY_CLASSES_ROOT" })
+        {
+            var command = Registry.GetValue(root + @"\roblox-player\shell\open\command", "", "") as string;
+            var m = Regex.Match(command ?? "", @"^\s*""?([^""]*?RobloxPlayerBeta\.exe)(?:""|\s|$)", RegexOptions.IgnoreCase);
+            if (m.Success && File.Exists(m.Groups[1].Value)) return m.Groups[1].Value;
+        }
+        return null;
+    }
+
+    internal bool CanLaunch(int count)
+    {
+        if (HandleHelper.Available || (count == 1 && !Busy && MultiInstanceManager.Ids().Length == 0)) return true;
+        MissingHandle?.Invoke();
+        return false;
+    }
+
+    internal void Stop()
+    {
+        pending.Clear();
+        current?.Cancel();
+    }
+
+    internal async Task Enqueue(IEnumerable<Request> requests)
+    {
+        var batch = requests.Where(r => r.Account == null || (!r.Account.IsRunning &&
+            !pending.Any(x => x.Account == r.Account))).ToArray();
+        if (batch.Length == 0 || !CanLaunch(batch.Length)) return;
+        foreach (var request in batch) pending.Enqueue(request);
+        if (Busy) return;
+        current = new CancellationTokenSource();
+        var token = current.Token;
+        bool keepLogin = false;
+        string error = null;
+        try
+        {
+            while (pending.TryDequeue(out var request))
+            {
+                token.ThrowIfCancellationRequested();
+                if (request.Account?.IsRunning == true) continue;
+                keepLogin = request.NewLogin;
+                try { await Launch(request, token); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    settings.Log("Launch failed: " + ex.GetType().Name);
+                    error = ex is TimeoutException or InvalidOperationException ? ex.Message : "Launch failed: " + ex.GetType().Name;
+                    Status?.Invoke(error);
+                }
+            }
+        }
+        catch (OperationCanceledException) { error = "Queue stopped"; }
+        finally
+        {
+            try
+            {
+                if (!keepLogin && settings.Options.Accounts.FirstOrDefault(a => a.IsMain) is { } main)
+                    profiles.Restore(main);
+            }
+            catch (Exception ex) { settings.Log("Main profile restore failed: " + ex.GetType().Name); error = "Could not restore main profile"; }
+            if (!RestoreDefaults()) error = "Could not restore default settings";
+            current.Dispose();
+            current = null;
+            Status?.Invoke(error ?? "Ready");
+            Finished?.Invoke();
+        }
+    }
+
+    internal bool RestoreDefaults()
+    {
+        try
+        {
+            var pendingHome = settingsGuard.PendingAccount();
+            if (pendingHome == null) return ResetDefaults();
+            if (ReferenceEquals(settingsGuard.AppliedAccount, pendingHome)) return true;
+            ApplyProfileSettings(settings, lastPlayer ?? GetRobloxExe(), pendingHome);
+            settingsGuard.Applied(pendingHome);
+            return true;
+        }
+        catch (Exception ex) { settings.Log("Settings restore failed: " + ex.GetType().Name); return false; }
+    }
+
+    internal bool ResetDefaults()
+    {
+        try
+        {
+            if (lastPlayer != null || File.Exists(Path.Combine(Roblox, "GlobalBasicSettings_13.xml")))
+                ApplyProfileSettings(settings, lastPlayer ?? GetRobloxExe(), null);
+            settingsGuard.Applied(null);
+            return true;
+        }
+        catch (Exception ex) { settings.Log("Reset failed: " + ex.GetType().Name); return false; }
+    }
+
+    // Home-screen windows read the shared settings when the user later joins a game, so keep
+    // the last blank launch's profile settings applied until those windows close.
+    internal void Tick()
+    {
+        if (settingsGuard.ShouldRestore(Busy)) RestoreDefaults();
+    }
+
+    // Settings are independent of whether the request has a Place ID; both paths use this.
+    internal static void ApplyProfileSettings(SettingsManager settings, string player, AccountItem account)
+        => settings.Apply(player, account);
+
+    internal static bool UseFish(int running, string fish) => running == 0 && fish != null;
+
+    private async Task Launch(Request request, CancellationToken token)
+    {
+        var account = request.Account;
+        if (MultiInstanceManager.Ids().Length > 0)
+        {
+            if (!HandleHelper.Available) throw new InvalidOperationException("Missing handle64.exe");
+            Status?.Invoke("Preparing next instance...");
+            await handles.Unlock("LaunchCurrent", token);
+        }
+        token.ThrowIfCancellationRequested();
+        var known = MultiInstanceManager.Ids().ToHashSet();
+        var fish = GetFishstrapExe();
+        var player = GetRobloxExe();
+        bool useFish = UseFish(known.Count, fish);
+        string exe = (useFish ? fish : player) ?? throw new InvalidOperationException("Roblox desktop player not found.");
+        if (request.NewLogin) profiles.NewLogin();
+        else if (account != null) profiles.Restore(account);
+        lastPlayer = player;
+        ApplyProfileSettings(settings, player, account);
+        settingsGuard.Applied(account);
+
+        var tags = new List<string>();
+        if (account?.FpsLimit > 0) tags.Add(account.FpsLimit + " FPS");
+        if (account?.GraphicsLevel >= 0) tags.Add(account.GraphicsLevel == 0 ? "Gfx Auto" : "Gfx " + account.GraphicsLevel);
+        var label = account?.Name ?? "Instance";
+        Status?.Invoke((request.Target == null ? "Launching " : "Joining: ") + label +
+            (tags.Count == 0 ? "" : " [" + string.Join(" \u00b7 ", tags) + "]"));
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
+        start.ArgumentList.Add(request.Target ?? (useFish ? "-player" : "--app"));
+        settings.Log($"Launching mode={(useFish ? "Fishstrap" : "DirectRoblox")} existing={known.Count} join={request.Target != null}");
+        using var started = Process.Start(start);
+        int id = await WaitForWindow(known, request.Target != null, token);
+        if (request.Target == null) settingsGuard.HomeLaunched(id, account);
+        instances.Track(id, request);
+        settings.Log($"Spawned PID={id}");
+        await Task.Delay(TimeSpan.FromSeconds(Math.Max(request.Target == null ? 4 : 7, settings.Options.DelaySeconds)), token);
+        if (HandleHelper.Available) await handles.Unlock("FinishStep", token);
+    }
+
+    private static async Task<int> WaitForWindow(HashSet<int> known, bool join, CancellationToken token)
+    {
+        var time = Stopwatch.StartNew();
+        var seen = new Dictionary<int, TimeSpan>();
+        TimeSpan? disappeared = null;
+        while (time.Elapsed.TotalSeconds < 45)
+        {
+            await Task.Delay(250, token);
+            var live = MultiInstanceManager.Ids().Where(id => !known.Contains(id)).ToArray();
+            foreach (int id in seen.Keys.Except(live).ToArray())
+            {
+                seen.Remove(id);
+                disappeared ??= time.Elapsed;
+            }
+            foreach (int id in live)
+            {
+                seen.TryAdd(id, time.Elapsed);
+                using var p = MultiInstanceManager.Player(id);
+                if (p == null || p.MainWindowHandle == IntPtr.Zero) continue;
+                disappeared = null;
+                if (!join || (time.Elapsed - seen[id]).TotalSeconds >= 18 ||
+                    RamHelper.GetPrivateWorkingSet(id) >= 220L * 1024 * 1024) return id;
+            }
+            if (disappeared.HasValue && (time.Elapsed - disappeared.Value).TotalSeconds >= 3)
+                throw new TimeoutException("Tab closed early. Try increasing the launch delay.");
+        }
+        throw new TimeoutException("Timed out waiting for a Roblox window.");
+    }
+}
+
+internal sealed class LaunchSettingsGuard
+{
+    private readonly List<(int Pid, AccountItem Account)> homes = [];
+    internal AccountItem AppliedAccount { get; private set; }
+    internal bool HasPendingHome => homes.Count > 0;
+    internal bool ShouldRestore(bool busy) => !busy && HasPendingHome;
+
+    internal void Applied(AccountItem account) => AppliedAccount = account;
+
+    internal void HomeLaunched(int pid, AccountItem account)
+    {
+        if (account == null) return;
+        homes.RemoveAll(x => x.Pid == pid);
+        homes.Add((pid, account));
+    }
+
+    internal AccountItem PendingAccount(Func<int, bool> alive)
+    {
+        homes.RemoveAll(x => !alive(x.Pid));
+        return homes.Count == 0 ? null : homes[^1].Account;
+    }
+
+    internal AccountItem PendingAccount() => PendingAccount(MultiInstanceManager.IsPlayer);
+}
+
+===== MainWindow.Accounts.cs =====
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+
+namespace Parallox;
+
+public partial class MainWindow
+{
+    private void WireAccounts()
+    {
+        AccountList.SelectionChanged += (_, _) => UpdateButtons();
+        AccountList.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            var row = ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) as ListBoxItem;
+            if (row is { IsSelected: false }) AccountList.SelectedItem = row.DataContext;
+        };
+        AccountList.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, e) =>
+        {
+            var button = e.OriginalSource as Button ?? e.Source as Button;
+            if (button is { Name: "BtnDeleteItem", DataContext: AccountItem a }) Remove(a);
+        }));
+        AccountList.MouseDoubleClick += (_, e) =>
+        {
+            if (ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) is not ListBoxItem) return;
+            if (One?.IsRunning == true) FocusPlayer(One);
+            else if (!launcher.Busy) LaunchSelected();
+        };
+        AccountContextMenu.Opened += (_, _) =>
+        {
+            var selected = Selected;
+            bool any = selected.Length > 0;
+            bool running = selected.Any(a => a.IsRunning);
+            foreach (var m in new[] { CtxFocus, CtxRelaunch, CtxClose })
+                m.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+            CtxFocus.IsEnabled = selected.Count(a => a.IsRunning) == 1;
+            CtxLaunch.IsEnabled = !launcher.Busy && selected.Any(a => !a.IsRunning);
+            CtxRelaunch.IsEnabled = !launcher.Busy;
+            CtxSetMain.IsEnabled = CtxNote.IsEnabled = CtxRename.IsEnabled = selected.Length == 1;
+            CtxDelete.IsEnabled = selected.Length == 1 && !running && !launcher.Busy;
+            CtxSetMain.Header = One?.IsMain == true ? "Unset Main" : "Set as Main";
+            CtxMute.IsEnabled = CtxSmallWindow.IsEnabled = CtxFps.IsEnabled = CtxGraphics.IsEnabled = any;
+            CtxMute.IsChecked = any && selected.All(a => a.IsMuted);
+            CtxSmallWindow.IsChecked = any && selected.All(a => a.IsSmallWindow);
+            foreach (var menu in new[] { CtxFps, CtxGraphics })
+            {
+                bool fps = menu == CtxFps;
+                var values = selected.Select(a => fps ? a.FpsLimit : a.GraphicsLevel).Distinct().ToArray();
+                int level = values.Length == 1 ? values[0] : -2;
+                menu.Header = fps ? (level > 0 ? $"FPS limit ({level})" : "FPS limit") :
+                    (level >= 0 ? $"Graphics ({GraphicsLabel(level)})" : "Graphics");
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                    if (item.IsCheckable) item.IsChecked = int.TryParse(item.Tag?.ToString(), out int n) && n == level;
+            }
+        };
+        AccountContextMenu.Closed += (_, _) =>
+        {
+            AccountContextMenu.PlacementTarget = null;
+            AccountContextMenu.Placement = PlacementMode.MousePoint;
+        };
+        foreach (var menu in new[] { CtxFps, CtxGraphics })
+        foreach (var item in menu.Items.OfType<MenuItem>())
+            item.Click += (_, _) =>
+            {
+                var rows = Selected;
+                if (!int.TryParse(item.Tag?.ToString(), out int value))
+                {
+                    var input = Prompt("Custom FPS", "Enter 5 to 240, or leave blank for Default.", One?.FpsLimit > 0 ? One.FpsLimit.ToString() : "");
+                    if (input == null) return;
+                    if (input == "") value = 0;
+                    else if (!int.TryParse(input, out value) || value is < 5 or > 240) { Status("Enter 5 to 240.", true); return; }
+                }
+                foreach (var row in rows)
+                    if (menu == CtxFps) row.FpsLimit = value;
+                    else row.GraphicsLevel = value;
+                Status("Settings apply on the next launch.");
+                Save();
+            };
+        CtxLaunch.Click += (_, _) => LaunchSelected();
+        CtxFocus.Click += (_, _) => FocusPlayer(Selected.FirstOrDefault(a => a.IsRunning));
+        CtxClose.Click += (_, _) => Guard(() => CloseSelected(false));
+        CtxRelaunch.Click += async (_, _) =>
+        {
+            if (!launcher.CanLaunch(Selected.Length)) return;
+            try
+            {
+                var batch = CloseSelected(true);
+                await Task.Delay(1600);
+                if (!exiting) await launcher.Enqueue(batch.Where(r => Pref.Accounts.Contains(r.Account)));
+            }
+            catch (Exception ex) { Status("Relaunch failed: " + ex.GetType().Name, true); }
+        };
+        CtxMute.Click += (_, _) =>
+        {
+            foreach (var item in Selected) item.IsMuted = CtxMute.IsChecked;
+            instances.RefreshMute();
+            Tick();
+            Save();
+        };
+        CtxSmallWindow.Click += (_, _) =>
+        {
+            instances.SetSmallWindow(Selected, CtxSmallWindow.IsChecked);
+            Tick();
+            Save();
+        };
+        CtxSetMain.Click += (_, _) =>
+        {
+            var target = One;
+            bool enable = !target.IsMain;
+            foreach (var a in Pref.Accounts) a.IsMain = enable && a == target;
+            Save();
+        };
+        CtxNote.Click += (_, _) =>
+        {
+            var item = One;
+            var note = Prompt("Account note", "Leave blank to remove the note.", item.Note);
+            if (note != null) { item.Note = note; Save(); }
+        };
+        CtxRename.Click += (_, _) =>
+        {
+            var item = One;
+            var name = Prompt("Rename account", "Choose a unique profile name.", item.Name);
+            if (string.IsNullOrWhiteSpace(name)) return;
+            if (Pref.Accounts.Any(a => a != item && name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)))
+            { Status("That name is already in use.", true); return; }
+            item.Name = name;
+            Save();
+        };
+        CtxDelete.Click += (_, _) => Remove(One);
+    }
+
+    private void SaveAccount()
+    {
+        string suggested = ProfileStore.SuggestProfileName(
+            profiles.TryGetActiveRobloxUsername(), Pref.Accounts.Select(a => a.Name), Pref.Accounts.Count + 1);
+        var name = Prompt("Save current account",
+            "Save a private snapshot of the current Roblox login on this Windows account. Choose a profile name.",
+            suggested);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var item = Pref.Accounts.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (item != null && !Confirm("Replace profile", "Replace this saved sign-in?")) return;
+        Guard(() =>
+        {
+            item ??= new AccountItem { Name = name };
+            profiles.Save(item);
+            if (!Pref.Accounts.Contains(item)) Pref.Accounts.Add(item);
+            Refresh();
+            Status("Profile saved.");
+            Save();
+        });
+    }
+
+    private void Remove(AccountItem a)
+    {
+        if (a == null) return;
+        if (launcher.Busy || a.IsRunning) { Status("Stop the queue and close this account first.", true); return; }
+        if (!Confirm("Remove profile", $"Delete the local profile for {a.Name}?")) return;
+        Guard(() =>
+        {
+            profiles.Remove(a);
+            Pref.Accounts.Remove(a);
+            Refresh();
+            Save();
+        });
+    }
+
+    private Request[] CloseSelected(bool relaunch)
+    {
+        var selected = Selected;
+        var list = instances.Active.Where(x => selected.Contains(x.Value.Account)).ToArray();
+        foreach (var entry in list) instances.Close(entry.Key);
+        Status(relaunch ? "Relaunching..." : "Selected windows closed.");
+        return list.Select(x => x.Value).ToArray();
+    }
+
+    private void CloseAll()
+    {
+        if (!Confirm("Close all", "Stop the queue and close every Roblox player, including unmanaged windows?")) return;
+        launcher.Stop();
+        foreach (int id in MultiInstanceManager.Ids()) Guard(() => instances.Close(id));
+    }
+
+    private void FocusPlayer(AccountItem a)
+    {
+        if (a == null) return;
+        int id = instances.Active.FirstOrDefault(x => x.Value.Account == a).Key;
+        if (id == 0) return;
+        using var player = MultiInstanceManager.Player(id);
+        if (player == null) return;
+        NativeWin32.ShowWindow(player.MainWindowHandle, 9);
+        NativeWin32.SetForegroundWindow(player.MainWindowHandle);
+    }
+
+    private void ArrangePlayers(string mode)
+    {
+        var area = FormsArea();
+        var allIds = MultiInstanceManager.Ids();
+        bool IsMain(int id) => instances.Active.TryGetValue(id, out var r) && r.Account.IsMain;
+        bool IsSmall(int id) => instances.Active.TryGetValue(id, out var r) && r.Account.IsSmallWindow;
+        var ids = mode == "Minimize"
+            ? allIds.OrderByDescending(IsMain).ToArray()
+            : SmallWindowLayout.LayoutTargets(allIds, IsSmall, IsMain);
+        for (int i = 0; i < ids.Length; i++)
+        {
+            using var player = MultiInstanceManager.Player(ids[i]);
+            if (player == null || player.MainWindowHandle == IntPtr.Zero) continue;
+            var hwnd = player.MainWindowHandle;
+            if (mode == "Minimize") { NativeWin32.ShowWindow(hwnd, 6); continue; }
+            int cols = mode == "Side" ? ids.Length : (int)Math.Ceiling(Math.Sqrt(ids.Length));
+            int rows = (ids.Length + cols - 1) / cols;
+            int w = area.Width / cols, h = area.Height / rows;
+            int x = i % cols * w, y = i / cols * h;
+            if (mode == "Main" && ids.Length > 1)
+            {
+                int split = area.Width * 7 / 10;
+                w = i == 0 ? split : area.Width - split;
+                h = i == 0 ? area.Height : area.Height / (ids.Length - 1);
+                x = i == 0 ? 0 : split;
+                y = i == 0 ? 0 : (i - 1) * h;
+            }
+            NativeWin32.ShowWindow(hwnd, 9);
+            NativeWin32.MoveWindow(hwnd, area.Left + x, area.Top + y, w, h, true);
+        }
+    }
+
+    private System.Drawing.Rectangle FormsArea() => System.Windows.Forms.Screen.FromHandle(
+        new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+}
+
+===== MainWindow.Menus.cs =====
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Parallox;
+
+public partial class MainWindow
+{
+    private static string GraphicsLabel(int level) => level == 0 ? "Auto" : level.ToString();
+
+    private MenuItem Add(ItemsControl parent, string label, Action action = null, bool? check = null)
+    {
+        var item = new MenuItem { Header = label, IsCheckable = check.HasValue, IsChecked = check == true };
+        if (action != null) item.Click += (_, _) => Guard(action);
+        parent.Items.Add(item);
+        return item;
+    }
+
+    private ContextMenu Popup(Button target)
+    {
+        var menu = new ContextMenu { PlacementTarget = target, Placement = PlacementMode.Bottom };
+        menu.Resources.MergedDictionaries.Add(Resources);
+        return menu;
+    }
+
+    private void WireTargets()
+    {
+        TxtSvv.TextChanged += (_, _) => UpdateButtons();
+        TxtSvv.KeyDown += (_, e) => { if (e.Key == Key.Enter && !launcher.Busy) LaunchSelected(); };
+        TxtCount.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && !launcher.Busy) BtnQuickOpen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        DataObject.AddPastingHandler(TxtSvv, (_, e) =>
+        {
+            if (e.DataObject.GetData(DataFormats.UnicodeText) is not string text) return;
+            var m = Regex.Match(text, @"(?:https?://(?:[\w-]+\.)*roblox\.com/|roblox://)[^\s<>""']+|\b\d{5,}\s*[:/]\s*[\w-]{8,}", RegexOptions.IgnoreCase);
+            if (!m.Success) return;
+            e.CancelCommand();
+            TxtSvv.Text = m.Value.TrimEnd('.', ',', ')', '!', ';');
+        });
+        BtnClearSvv.Click += (_, _) => TxtSvv.Clear();
+        BtnSaveServer.Click += (_, _) =>
+        {
+            if (!TryTarget(out var target) || target == null) return;
+            var name = Prompt("Save link", "Give this game or server a name.", "");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            if (settings.Servers.ContainsKey(name) && !Confirm("Replace link", "Replace the saved destination?")) return;
+            settings.Servers[name] = TxtSvv.Text.Trim();
+            Guard(settings.SaveServers);
+        };
+        BtnSavedServers.Click += (_, _) =>
+        {
+            var menu = Popup(BtnSavedServers);
+            if (settings.Servers.Count == 0) Add(menu, "No saved servers").IsEnabled = false;
+            else
+            {
+                foreach (var (name, url) in settings.Servers) Add(menu, name, () => TxtSvv.Text = url);
+                menu.Items.Add(new Separator());
+                var remove = Add(menu, "Remove saved");
+                foreach (var name in settings.Servers.Keys)
+                    Add(remove, name, () => { settings.Servers.Remove(name); settings.SaveServers(); });
+            }
+            menu.IsOpen = true;
+        };
+    }
+
+    private void Options()
+    {
+        var menu = Popup(BtnOptions);
+        var layout = Add(menu, "Arrange windows");
+        Add(layout, "Grid", () => ArrangePlayers("Grid"));
+        Add(layout, "Main + alts (70/30)", () => ArrangePlayers("Main"));
+        Add(layout, "Side by side", () => ArrangePlayers("Side"));
+        Add(layout, "Minimize all", () => ArrangePlayers("Minimize"));
+        Add(menu, "Always on top", () => { Topmost = Pref.AlwaysOnTop = !Pref.AlwaysOnTop; Save(); }, Pref.AlwaysOnTop);
+        Add(menu, "Minimize to tray", () => { tray.Visible = Pref.MinimizeToTray = !Pref.MinimizeToTray; Save(); }, Pref.MinimizeToTray);
+        Add(menu, "Lower CPU priority for extra tabs", () =>
+        {
+            Pref.LowerCpuExtra = !Pref.LowerCpuExtra;
+            instances.Priorities(MultiInstanceManager.Ids());
+            Save();
+        }, Pref.LowerCpuExtra);
+        Add(menu, "Auto-relaunch", () => { Pref.AutoRelaunch = !Pref.AutoRelaunch; Save(); }, Pref.AutoRelaunch);
+        menu.Items.Add(new Separator());
+        Add(menu, $"Launch delay ({Pref.DelaySeconds}s)...", () =>
+        {
+            var s = Prompt("Launch delay", "Enter a delay in seconds (1-30).", Pref.DelaySeconds.ToString());
+            if (s == null) return;
+            if (int.TryParse(s, out int n) && n is >= 1 and <= 30) { Pref.DelaySeconds = n; Save(); }
+            else Status("Enter a number from 1 to 30.", true);
+        });
+        var fps = Add(menu, $"Default FPS ({Pref.DefaultFps})");
+        foreach (int value in new[] { 30, 60, 90, 120, 144, 165, 240 })
+            Add(fps, value + " FPS", () => { Pref.DefaultFps = value; Save(); }, Pref.DefaultFps == value);
+        Add(fps, "Custom...", () =>
+        {
+            var s = Prompt("Default FPS", "Enter the default cap (30-240).", Pref.DefaultFps.ToString());
+            if (s == null) return;
+            if (int.TryParse(s, out int n) && n is >= 30 and <= 240) { Pref.DefaultFps = n; Save(); }
+            else Status("Enter a number from 30 to 240.", true);
+        });
+        var gfx = Add(menu, $"Default Graphics ({GraphicsLabel(Pref.DefaultGraphics)})");
+        foreach (int level in Enumerable.Range(0, 11))
+            Add(gfx, GraphicsLabel(level), () => { Pref.DefaultGraphics = level; Save(); }, level == Pref.DefaultGraphics);
+        menu.Items.Add(new Separator());
+        var tools = Add(menu, "Tools");
+        Add(tools, "Unlock multi-instance handles", ManualUnlock).IsEnabled = !launcher.Busy;
+        Add(tools, "Download Handle from Microsoft", () => Open(HandleHelper.DownloadUrl));
+        Add(tools, "Clear Roblox logs...", ClearLogs);
+        Add(tools, "Create desktop shortcut", Shortcut);
+        Add(tools, "Open app folder", () => Open(AppContext.BaseDirectory));
+        Add(tools, "Open data folder", () => Open(settings.Root));
+        Add(menu, "About Parallox", About);
+        menu.IsOpen = true;
+    }
+
+    private async void ManualUnlock()
+    {
+        if (!HandleHelper.Available) { Missing(); Open(HandleHelper.DownloadUrl); return; }
+        try { Status($"Unlocked {await handles.Unlock("Manual", CancellationToken.None)} handle(s)."); }
+        catch (Exception ex) { Status("Unlock failed: " + ex.GetType().Name, true); }
+    }
+
+    private void ClearLogs()
+    {
+        var folder = Path.Combine(SettingsManager.Roblox, "logs");
+        if (!Directory.Exists(folder)) { Status("No Roblox logs found."); return; }
+        if (!Confirm("Clear Roblox logs", "Delete Roblox .log files in the local logs folder?")) return;
+        int removed = 0;
+        foreach (string file in Directory.EnumerateFiles(folder, "*.log"))
+        {
+            try { File.Delete(file); removed++; }
+            catch (IOException) { }
+        }
+        Status($"Removed {removed} log file(s).");
+    }
+
+    private void Shortcut()
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Parallox.lnk");
+        dynamic link = shell.CreateShortcut(path);
+        link.TargetPath = Environment.ProcessPath;
+        link.WorkingDirectory = AppContext.BaseDirectory;
+        link.Save();
+        Status("Desktop shortcut created.");
+    }
+
+    private void About()
+    {
+        var assembly = typeof(MainWindow).Assembly;
+        var url = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(x => x.Key == "ProjectUrl").Value;
+        string author = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? "tryywey";
+        string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Dialog("About Parallox", $"Parallox  {version}\nBy {author}\n\nPersonal Use Only\nFree for private, non-commercial use. No redistribution, resale or paid services without written permission.", null, "Close", url);
+    }
+
+    private bool Confirm(string title, string body) => Dialog(title, body, null, "Continue") != null;
+    private string Prompt(string title, string body, string initial) => Dialog(title, body, initial, "Save");
+
+    private string Dialog(string title, string body, string initial, string accept, string url = null)
+    {
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        var dialog = new Window
+        {
+            Title = title, Owner = this, Width = 390, Content = panel, Icon = Icon,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            Background = Background, FontFamily = FontFamily, ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.Height
+        };
+        dialog.SourceInitialized += (_, _) => DarkTitle(dialog);
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Mint });
+        panel.Children.Add(new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 10, 0, 14), Foreground = Brushes.Gainsboro });
+        var input = new TextBox { Text = initial ?? "", MaxLength = ProfileStore.MaxProfileNameLength, Style = (Style)FindResource("WinTextBox") };
+        if (initial != null)
+        {
+            panel.Children.Add(input);
+            dialog.Loaded += (_, _) => { input.Focus(); Keyboard.Focus(input); input.SelectAll(); };
+        }
+        if (url != null)
+        {
+            var link = new Button { Content = "GitHub repository", ToolTip = url, Foreground = Mint,
+                Style = (Style)FindResource("GhostBtn"), HorizontalAlignment = HorizontalAlignment.Left };
+            link.Click += (_, _) => Open(url);
+            panel.Children.Add(link);
+        }
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        if (url == null) actions.Children.Add(new Button { Content = "Cancel", Style = (Style)FindResource("WinBtn"), Width = 90, IsCancel = true });
+        var ok = new Button { Content = accept, Style = (Style)FindResource("AccentBtn"), Width = 94, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        actions.Children.Add(ok);
+        panel.Children.Add(actions);
+        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+    }
+}
+
+===== MainWindow.xaml =====
+<Window x:Class="Parallox.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Parallox" Icon="Parallox.ico" Width="576" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
+        WindowStyle="SingleBorderWindow" Background="#1C1C1C"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        FontFamily="Segoe UI Variable, Segoe UI">
+    <Window.Resources>
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#252525"/>
+            <Setter Property="Foreground" Value="#E6E6E6"/>
+            <Setter Property="BorderBrush" Value="#3A3A3A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="HasDropShadow" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="1,2,1,2">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#3D3D3D" CornerRadius="2"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ContextMenu">
+            <Setter Property="Background" Value="#242424"/>
+            <Setter Property="BorderBrush" Value="#363636"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="3"/>
+            <Setter Property="MinWidth" Value="150"/>
+            <Setter Property="HasDropShadow" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="6,4,6,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="#343434" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="6,4,6,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="#343434" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#EAEAEA"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="10,6,18,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="bg" Background="Transparent" CornerRadius="4" Margin="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="chk" Grid.Column="0" Data="M 1,4.5 L 3.5,7 L 8.5,1.5"
+                                      Stroke="#9ED4BE" StrokeThickness="1.5"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="9.5" Height="8.5" Margin="6,0,0,0" VerticalAlignment="Center"
+                                      Visibility="Collapsed"/>
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                                <Path x:Name="arrow" Grid.Column="2" Data="M 0,0 L 4,3.5 L 0,7"
+                                      Stroke="#888888" StrokeThickness="1.2" Margin="4,0,9,0"
+                                      VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}"
+                                       Placement="Right" HorizontalOffset="2" VerticalOffset="-4"
+                                       AllowsTransparency="True" Focusable="False"
+                                       PopupAnimation="Fade">
+                                    <Border Background="#242424" BorderBrush="#363636" BorderThickness="1" CornerRadius="6" Padding="3" MinWidth="126">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsCheckable" Value="True">
+                                <Setter TargetName="chk" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="chk" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="Role" Value="SubmenuHeader">
+                                <Setter TargetName="arrow" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#323232"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#606060"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AccentBtn" TargetType="Button">
+            <Setter Property="Background" Value="#9ED4BE"/>
+            <Setter Property="Foreground" Value="#131B17"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#8EC7B0"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#7DB79F"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bg" Property="Background" Value="#272B29"/>
+                                <Setter Property="Foreground" Value="#5E6863"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="StopBtn" TargetType="Button" BasedOn="{StaticResource AccentBtn}">
+            <Setter Property="Background" Value="#3A2528"/>
+            <Setter Property="Foreground" Value="#E8A2A9"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                BorderBrush="#523338" BorderThickness="1"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#472C30"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#311F22"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WinBtn" TargetType="Button">
+            <Setter Property="Background" Value="#252525"/>
+            <Setter Property="Foreground" Value="#DCDCDC"/>
+            <Setter Property="BorderBrush" Value="#333333"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#2D2D2D"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#3D3D3D"/>
+                                <Setter Property="Foreground" Value="#F3F3F3"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#202020"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bg" Property="Background" Value="#202020"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#2A2A2A"/>
+                                <Setter Property="Foreground" Value="#555555"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerBtn" TargetType="Button" BasedOn="{StaticResource WinBtn}">
+            <Setter Property="Foreground" Value="#DCDCDC"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#332225"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#684047"/>
+                                <Setter Property="Foreground" Value="#E8A2A9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#291B1E"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bg" Property="Background" Value="#202020"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#2A2A2A"/>
+                                <Setter Property="Foreground" Value="#555555"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GhostBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#B8B8B8"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#292929"/>
+                                <Setter Property="Foreground" Value="#F3F3F3"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#222222"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RowDeleteBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#707070"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Path Data="M 1,1 L 7,7 M 7,1 L 1,7"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#352326"/>
+                                <Setter Property="Foreground" Value="#E49AA1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HoverRowDeleteBtn" TargetType="Button" BasedOn="{StaticResource RowDeleteBtn}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BookmarkBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Path x:Name="icon" Data="M 1.3,0.7 L 11.7,0.7 L 11.7,12.3 L 6.5,9.2 L 1.3,12.3 Z"
+                                  Width="13" Height="13" Stretch="None" Fill="Transparent"
+                                  StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Stroke>
+                                    <SolidColorBrush Color="#8A8A8A"/>
+                                </Path.Stroke>
+                            </Path>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#2F2F2F"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="icon" Storyboard.TargetProperty="Stroke.(SolidColorBrush.Color)" To="#9ED4BE" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="icon" Storyboard.TargetProperty="Stroke.(SolidColorBrush.Color)" To="#8A8A8A" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WinTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="#242424"/>
+            <Setter Property="Foreground" Value="#F3F3F3"/>
+            <Setter Property="CaretBrush" Value="#9ED4BE"/>
+            <Setter Property="BorderBrush" Value="#3A3A3A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <Grid>
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center"/>
+                                <Border x:Name="focusBar" Height="1.5" VerticalAlignment="Bottom"
+                                        Background="#9ED4BE" CornerRadius="0,0,3,3" Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#292929"/>
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1E1E1E"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#454545"/>
+                                <Setter TargetName="focusBar" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Background" Value="#202020"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#2A2A2A"/>
+                                <Setter Property="Foreground" Value="#555555"/>
+                                <Setter Property="CaretBrush" Value="Transparent"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WinCheckBox" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="box" Width="15" Height="15" CornerRadius="3"
+                                Background="#1E1E1E" BorderBrush="#525252" BorderThickness="1">
+                            <Path x:Name="mark" Data="M 1,4.5 L 3.5,7 L 8.5,1.5"
+                                  Stroke="#131B17" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Width="9.5" Height="8.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Visibility="Collapsed"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="box" Property="BorderBrush" Value="#7A7A7A"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="box" Property="Background" Value="#9ED4BE"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="#9ED4BE"/>
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MetaIcon" TargetType="Path">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="#969696"/>
+            <Setter Property="StrokeThickness" Value="1.1"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
+        <Style x:Key="WinAccountRow" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,1,0,1"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="{Binding RowToolTip}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="row" Background="Transparent" CornerRadius="4" Padding="9,0,6,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="#2A2A2A"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="#242E2A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="16,12,16,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="232"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT PANE: Saved Accounts -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Height="24" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="AccountsCount" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold"
+                               VerticalAlignment="Center"><Run Text="Accounts"/><Run x:Name="AccountsCountRun" Text="&#160;0" Foreground="#9A9A9A" FontSize="12" FontWeight="Normal"/></TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BtnAll" Content="All" Style="{StaticResource GhostBtn}"
+                                ToolTip="Select all accounts or clear the current selection."/>
+                        <Button x:Name="BtnSaveAcc" Content="Save" Style="{StaticResource GhostBtn}" Margin="2,0,0,0"
+                                ToolTip="Save the currently logged-in Roblox session as a profile."/>
+                        <Button x:Name="BtnNewLogin" Content="New" Style="{StaticResource GhostBtn}" Margin="2,0,0,0"
+                                ToolTip="Clear the active Roblox session to sign in to another account."/>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1" Background="#222222" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="4" Height="226">
+                    <Grid>
+                        <ListBox x:Name="AccountList"
+                                 Background="Transparent" BorderThickness="0"
+                                 SelectionMode="Extended"
+                                 ItemContainerStyle="{StaticResource WinAccountRow}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <ListBox.ContextMenu>
+                                <ContextMenu x:Name="AccountContextMenu">
+                                    <MenuItem x:Name="CtxLaunch" Header="Launch"/>
+                                    <MenuItem x:Name="CtxFocus" Header="Focus window"/>
+                                    <MenuItem x:Name="CtxRelaunch" Header="Relaunch"/>
+                                    <MenuItem x:Name="CtxClose" Header="Close window"/>
+                                    <Separator/>
+                                    <MenuItem x:Name="CtxSetMain" Header="Set as Main"/>
+                                    <MenuItem x:Name="CtxMute" Header="Mute audio" IsCheckable="True"/>
+                                    <MenuItem x:Name="CtxSmallWindow" Header="Small Window" IsCheckable="True"/>
+                                    <MenuItem x:Name="CtxFps" Header="FPS limit">
+                                        <MenuItem Header="Default" Tag="0" IsCheckable="True"/>
+                                        <Separator/>
+                                        <MenuItem Header="5 FPS" Tag="5" IsCheckable="True"/>
+                                        <MenuItem Header="15 FPS" Tag="15" IsCheckable="True"/>
+                                        <MenuItem Header="30 FPS" Tag="30" IsCheckable="True"/>
+                                        <MenuItem Header="60 FPS" Tag="60" IsCheckable="True"/>
+                                        <MenuItem Header="120 FPS" Tag="120" IsCheckable="True"/>
+                                        <MenuItem Header="144 FPS" Tag="144" IsCheckable="True"/>
+                                        <Separator/>
+                                        <MenuItem Header="Custom..." Tag="custom"/>
+                                    </MenuItem>
+                                    <MenuItem x:Name="CtxGraphics" Header="Graphics">
+                                        <MenuItem Header="Default" Tag="-1" IsCheckable="True"/>
+                                        <MenuItem Header="Auto" Tag="0" IsCheckable="True"/>
+                                        <Separator/>
+                                        <MenuItem Header="1 &#xB7; Lowest" Tag="1" IsCheckable="True"/>
+                                        <MenuItem Header="3 &#xB7; Low" Tag="3" IsCheckable="True"/>
+                                        <MenuItem Header="5 &#xB7; Medium" Tag="5" IsCheckable="True"/>
+                                        <MenuItem Header="8 &#xB7; High" Tag="8" IsCheckable="True"/>
+                                        <MenuItem Header="10 &#xB7; Max" Tag="10" IsCheckable="True"/>
+                                    </MenuItem>
+                                    <MenuItem x:Name="CtxNote" Header="Edit note..."/>
+                                    <MenuItem x:Name="CtxRename" Header="Rename..."/>
+                                    <Separator/>
+                                    <MenuItem x:Name="CtxDelete" Header="Delete" Foreground="#E49AA1"/>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" Style="{StaticResource WinCheckBox}"
+                                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}"
+                                                  Margin="2,0,8,0"/>
+                                        <Grid Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                                       Foreground="#EAEAEA" FontSize="12.5"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                            <Ellipse Grid.Column="1" Width="6" Height="6" Fill="#4ADE80"
+                                                     Margin="6,1,0,0" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                        </Grid>
+                                        <Viewbox Grid.Column="2" Margin="10,0,2,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Viewbox.Style>
+                                                <Style TargetType="Viewbox">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasRowMeta}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Viewbox.Style>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Main" FontSize="11" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#9ED4BE"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsMain}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="&#160;&#xB7;&#160;" FontSize="11" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#9A9A9A"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasMainSeparator}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding SubLabel}"
+                                                           FontSize="11" VerticalAlignment="Center"
+                                                           MaxWidth="180" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#9A9A9A"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasSubLabel}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
+                                                            <Setter Property="Margin" Value="0"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasMetaText}" Value="True">
+                                                                    <Setter Property="Margin" Value="8,0,0,0"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </StackPanel.Style>
+                                                    <Path Data="M 1.5,4.25 L 4.25,4.25 L 7,1.75 L 7,10.25 L 4.25,7.75 L 1.5,7.75 Z M 9.25,4.5 L 11.25,7.25 M 11.25,4.5 L 9.25,7.25"
+                                                          ToolTip="Muted">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource MetaIcon}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <Path Data="M 1.5,2.25 L 10.5,2.25 L 10.5,9.75 L 1.5,9.75 Z M 5.5,5.5 L 9.25,5.5 L 9.25,8.5 L 5.5,8.5 Z"
+                                                          ToolTip="Small Window">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource MetaIcon}">
+                                                                <Setter Property="Margin" Value="0"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                        <Setter Property="Margin" Value="5,0,0,0"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsSmallWindow}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Viewbox>
+                                        <Button x:Name="BtnDeleteItem" Grid.Column="3"
+                                                Tag="{Binding Name}" Style="{StaticResource HoverRowDeleteBtn}"
+                                                ToolTip="Remove account"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyHint" Text="Log in on Roblox, then click Save."
+                                   Foreground="#909090" FontSize="12" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- RIGHT PANE: Clean Launch Controls -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <!-- Server / Game Target -->
+                    <Grid Height="24" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Server / Game" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnSavedServers" Grid.Column="1" Style="{StaticResource GhostBtn}" VerticalAlignment="Center"
+                                ToolTip="Choose a saved Place ID or private server URL.">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Saved" VerticalAlignment="Center"/>
+                                <Path Data="M 0.65,0.65 L 4,4.35 L 7.35,0.65"
+                                      Width="8" Height="5" Stretch="None"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Margin="5,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <TextBox x:Name="TxtSvv" Style="{StaticResource WinTextBox}" Padding="9,0,56,0"
+                                 ToolTip="Supports VIP server link, game URL, Place ID, or PlaceID:JobID (Smart Paste enabled)"/>
+                        <TextBlock x:Name="SvvHint" Text="VIP link, Place ID, or ID:JobID" Foreground="#8D8D8D" FontSize="11.5"
+                                   VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                        <Button x:Name="BtnSaveServer" Style="{StaticResource BookmarkBtn}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Margin="0,0,26,0" Visibility="Collapsed"
+                                ToolTip="Bookmark current Place ID or server link"/>
+                        <Button x:Name="BtnClearSvv" Style="{StaticResource RowDeleteBtn}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Margin="0,0,4,0" Visibility="Collapsed" ToolTip="Clear"/>
+                    </Grid>
+
+                    <Button x:Name="BtnLaunchSelected" Content="Select Accounts" Style="{StaticResource AccentBtn}"/>
+
+                    <Border Height="1" Background="#333333" Margin="0,16,0,14"/>
+
+                    <!-- Blank Windows -->
+                    <TextBlock x:Name="BlankWindowsHeader" Text="Blank windows" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold"
+                               Margin="0,0,0,6" ToolTip="Open blank Roblox Home windows without joining a specific game."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="52"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtCount" Text="1" Style="{StaticResource WinTextBox}" HorizontalContentAlignment="Center"
+                                ToolTip="Number of blank Roblox Home windows to open (1-10)."/>
+                        <Button x:Name="BtnQuickOpen" Grid.Column="2" Content="Open" Style="{StaticResource WinBtn}"
+                                ToolTip="Open Roblox windows without switching saved accounts"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Bottom Close All -->
+                <Button x:Name="BtnKillAll" Grid.Row="2" Content="Close All (0)" Style="{StaticResource DangerBtn}"
+                        VerticalAlignment="Bottom" IsEnabled="False"
+                        ToolTip="Close all active Roblox windows after confirmation."/>
+            </Grid>
+        </Grid>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="1" Background="#161616" BorderBrush="#303030" BorderThickness="0,1,0,0" Padding="16,6,10,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Text="Ready" Foreground="#9A9A9A" FontSize="11.5"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <StackPanel x:Name="ActivePanel" Orientation="Horizontal" VerticalAlignment="Center"
+                                Background="Transparent" Cursor="Hand" ToolTip="No active Roblox windows">
+                        <Ellipse x:Name="ActiveDot" Width="6" Height="6" Fill="#555555" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="ActiveText" Text="0 active" Foreground="#9A9A9A" FontSize="11.5" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Border Width="1" Height="12" Background="#343434" Margin="10,0,6,0" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnOptions" Style="{StaticResource GhostBtn}" Padding="6,2"
+                            ToolTip="Configure window layout, launch settings, tray mode, and tools.">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path x:Name="OptionsGear" Data="M 5.1,0.7 L 6.9,0.7 L 7.2,2.0 L 8.1,2.4 L 9.2,1.8 L 10.4,3.0 L 9.8,4.1 L 10.2,5.0 L 11.5,5.3 L 11.5,7.0 L 10.2,7.3 L 9.8,8.2 L 10.4,9.3 L 9.2,10.5 L 8.1,9.9 L 7.2,10.3 L 6.9,11.6 L 5.1,11.6 L 4.8,10.3 L 3.9,9.9 L 2.8,10.5 L 1.6,9.3 L 2.2,8.2 L 1.8,7.3 L 0.5,7.0 L 0.5,5.3 L 1.8,5.0 L 2.2,4.1 L 1.6,3.0 L 2.8,1.8 L 3.9,2.4 L 4.8,2.0 Z M 6,4.0 A 1.65,1.65 0 1 0 6,8.3 A 1.65,1.65 0 1 0 6,4.0 Z"
+                                  Width="12" Height="12" Stretch="Fill" Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.1" StrokeLineJoin="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Options" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+
+===== MainWindow.xaml.cs =====
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace Parallox;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsManager settings;
+    private readonly ProfileStore profiles;
+    private readonly MultiInstanceManager instances;
+    private readonly LaunchService launcher;
+    private readonly HandleHelper handles;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Forms.NotifyIcon tray;
+    private int second;
+    private bool exiting;
+    private bool showDownload;
+    private Preferences Pref => settings.Options;
+    private AccountItem[] Selected => Pref.Accounts.Where(a => AccountList.SelectedItems.Contains(a)).ToArray();
+    private AccountItem One => AccountList.SelectedItem as AccountItem;
+    private static readonly Brush Mint = new SolidColorBrush(Color.FromRgb(158, 212, 190));
+    private static readonly Brush RunningGreen = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        settings = new SettingsManager();
+        profiles = new ProfileStore(settings);
+        instances = new MultiInstanceManager(settings);
+        handles = new HandleHelper(settings);
+        launcher = new LaunchService(settings, profiles, instances, handles);
+        launcher.Status += text => { Status(text); UpdateButtons(); };
+        launcher.MissingHandle += Missing;
+        launcher.Finished += () => { UpdateButtons(); if (exiting) Close(); };
+        instances.Restart += async request =>
+        {
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (!exiting && Pref.AutoRelaunch && Pref.Accounts.Contains(request.Account))
+                await launcher.Enqueue([request]);
+        };
+        Topmost = Pref.AlwaysOnTop;
+        SourceInitialized += (_, _) => DarkTitle(this);
+        WireAccounts();
+        WireTargets();
+        Refresh();
+        foreach (var a in Pref.Accounts.Where(a => Pref.LastSelected.Contains(a.Name))) AccountList.SelectedItems.Add(a);
+        BtnOptions.Click += (_, _) => Options();
+        BtnAll.Click += (_, _) =>
+        {
+            if (Selected.Length == Pref.Accounts.Count) AccountList.UnselectAll();
+            else AccountList.SelectAll();
+        };
+        BtnSaveAcc.Click += (_, _) => SaveAccount();
+        BtnNewLogin.Click += async (_, _) =>
+        {
+            if (!launcher.CanLaunch(1) || !Confirm("New account login",
+                "This clears the active Roblox session. Save your current profile before continuing.")) return;
+            await launcher.Enqueue([new Request(null, null, true)]);
+        };
+        BtnLaunchSelected.Click += (_, _) => LaunchSelected();
+        BtnQuickOpen.Click += async (_, _) =>
+        {
+            if (!int.TryParse(TxtCount.Text, out int count) || count is < 1 or > 10)
+            { Status("Enter a number from 1 to 10.", true); return; }
+            if (TryTarget(out var target)) await launcher.Enqueue(Enumerable.Repeat(new Request(null, target), count));
+        };
+        BtnKillAll.Click += (_, _) => CloseAll();
+        ActivePanel.MouseLeftButtonUp += (_, _) => ArrangePlayers("Grid");
+        ActivePanel.ToolTipOpening += (_, _) =>
+        {
+            var lines = MultiInstanceManager.Ids().Select(id =>
+            {
+                string name = instances.Active.TryGetValue(id, out var r) ? r.Account.Name : $"PID {id}";
+                return $"{name}   {Math.Max(0, RamHelper.GetPrivateWorkingSet(id)) / 1048576} MB";
+            }).ToArray();
+            ActivePanel.ToolTip = lines.Length == 0 ? "No active Roblox windows" : string.Join("\n", lines);
+        };
+        StatusText.MouseLeftButtonUp += (_, _) => { if (showDownload) Open(HandleHelper.DownloadUrl); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && Pref.MinimizeToTray) Hide();
+        };
+        Loaded += (_, _) =>
+        {
+            InitTray();
+            if (!HandleHelper.Available) Missing();
+            timer.Tick += (_, _) => Tick();
+            timer.Start();
+            Tick();
+        };
+    }
+
+    private static void DarkTitle(Window window)
+    {
+        int dark = 1;
+        NativeWin32.DwmSetWindowAttribute(new WindowInteropHelper(window).Handle, 20, ref dark, sizeof(int));
+    }
+
+    private void Status(string text, bool warning = false)
+    {
+        showDownload = false;
+        StatusText.Cursor = Cursors.Arrow;
+        StatusText.Text = text;
+        StatusText.ToolTip = text;
+        StatusText.Foreground = warning ? Brushes.BurlyWood : Mint;
+    }
+
+    private void Missing()
+    {
+        Status("Missing handle64.exe - click to download from Microsoft", true);
+        StatusText.ToolTip = "Extract handle64.exe next to Parallox.exe. Click to open Microsoft Sysinternals.";
+        StatusText.Cursor = Cursors.Hand;
+        showDownload = true;
+    }
+
+    private void Tick()
+    {
+        if (exiting) return;
+        try
+        {
+            int count = instances.Tick(++second);
+            launcher.Tick();
+            ActiveText.Text = $"{count} active";
+            ActiveDot.Fill = count > 0 ? RunningGreen : Brushes.DimGray;
+            BtnKillAll.Content = $"Close All ({count})";
+            BtnKillAll.IsEnabled = count > 0;
+            UpdateButtons();
+        }
+        catch (Exception ex) { settings.Log("Monitor: " + ex.GetType().Name); }
+    }
+
+    private void Refresh()
+    {
+        AccountList.ItemsSource = Pref.Accounts;
+        AccountList.Items.Refresh();
+        AccountsCountRun.Text = " " + Pref.Accounts.Count;
+        EmptyHint.Visibility = Pref.Accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButtons();
+    }
+
+    private void UpdateButtons()
+    {
+        bool join = !string.IsNullOrWhiteSpace(TxtSvv.Text);
+        var selected = Selected;
+        int count = selected.Length;
+        BtnLaunchSelected.Content = launcher.Busy ? "Stop queue" : LaunchButtonLabel(join, selected);
+        BtnLaunchSelected.ToolTip = launcher.Busy ? "Stop the current launch queue." : LaunchButtonToolTip(join, selected);
+        BtnLaunchSelected.IsEnabled = launcher.Busy || join || count > 0;
+        BtnLaunchSelected.Style = (Style)FindResource(launcher.Busy ? "StopBtn" : "AccentBtn");
+        BtnQuickOpen.IsEnabled = BtnSaveAcc.IsEnabled = BtnNewLogin.IsEnabled = !launcher.Busy;
+        TxtCount.IsEnabled = !launcher.Busy;
+        SvvHint.Visibility = join ? Visibility.Collapsed : Visibility.Visible;
+        BtnClearSvv.Visibility = BtnSaveServer.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal static string LaunchButtonLabel(bool join, AccountItem[] selected)
+    {
+        int running = selected.Count(a => a.IsRunning);
+        int pending = selected.Length - running;
+        if (selected.Length == 0) return join ? "Join" : "Select Accounts";
+        if (running == 1 && pending == 0) return "Focus window";
+        if (pending == 0) return "Already running";
+        string action = join ? "Join" : "Launch";
+        return running > 0
+            ? $"{action} ({pending} new)"
+            : $"{action} ({selected.Length} {(selected.Length == 1 ? "Account" : "Accounts")})";
+    }
+
+    internal static string LaunchButtonToolTip(bool join, AccountItem[] selected)
+    {
+        int running = selected.Count(a => a.IsRunning);
+        int pending = selected.Length - running;
+        if (selected.Length == 1 && running == 1)
+            return "Focus this account's running window. The server target is not applied to an active window.";
+        if (selected.Length > 1 && pending == 0)
+            return "All selected accounts are already running; no new windows will launch.";
+        if (running > 0)
+            return $"{(join ? "Join" : "Launch")} the {pending} selected account{(pending == 1 ? "" : "s")} that are not running. Already-running accounts are skipped.";
+        if (join) return selected.Length == 0
+            ? "Join the target in a new Roblox window, or select accounts to use their saved profiles."
+            : "Join the target with the selected accounts.";
+        return selected.Length == 0
+            ? "Select accounts to launch."
+            : "Launch the selected accounts with their saved profiles.";
+    }
+
+    private bool TryTarget(out string target)
+    {
+        try { target = LaunchService.Target(TxtSvv.Text); return true; }
+        catch (FormatException ex) { target = null; Status(ex.Message, true); return false; }
+    }
+
+    private async void LaunchSelected()
+    {
+        if (launcher.Busy) { launcher.Stop(); return; }
+        if (!TryTarget(out var target)) return;
+        var selected = Selected;
+        if (selected.Length == 0 && target == null) return;
+        if (selected.Length == 1 && selected[0].IsRunning) { FocusPlayer(selected[0]); return; }
+        if (selected.Length > 0 && selected.All(a => a.IsRunning)) { Status("Selected accounts are already running."); return; }
+        Save();
+        await launcher.Enqueue(selected.Length == 0 ? [new Request(null, target)] :
+            selected.Where(a => !a.IsRunning).Select(a => new Request(a, target)));
+    }
+
+    private void Save()
+    {
+        Pref.LastSelected = Selected.Select(a => a.Name).ToArray();
+        Guard(settings.Save);
+    }
+
+    private void Guard(Action action)
+    {
+        try { action(); }
+        catch (Exception ex)
+        {
+            settings.Log("Operation failed: " + ex.GetType().Name);
+            Status("Operation failed: " + ex.GetType().Name, true);
+        }
+    }
+
+    private void Open(string path) => Guard(() => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }));
+
+    private void InitTray()
+    {
+        tray = new Forms.NotifyIcon
+        {
+            Text = "Parallox", Visible = Pref.MinimizeToTray,
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath),
+            ContextMenuStrip = new Forms.ContextMenuStrip()
+        };
+        tray.DoubleClick += (_, _) => RestoreWindow();
+        tray.ContextMenuStrip.Items.Add("Show Parallox", null, (_, _) => RestoreWindow());
+        tray.ContextMenuStrip.Items.Add("Close all players", null, (_, _) => CloseAll());
+        tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => Close());
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        exiting = true;
+        timer.Stop();
+        if (launcher.Busy)
+        {
+            e.Cancel = true;
+            launcher.Stop();
+            return;
+        }
+        Save();
+        launcher.RestoreDefaults();
+        tray?.Dispose();
+        instances.Dispose();
+        base.OnClosing(e);
+    }
+}
+
+===== MultiInstanceManager.cs =====
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+
+namespace Parallox;
+
+internal sealed record Request(AccountItem Account, string Target, bool NewLogin = false);
+
+internal sealed class MultiInstanceManager : IDisposable
+{
+    private const string Client = "RobloxPlayerBeta";
+    private readonly SettingsManager settings;
+    private readonly List<Mutex> held = [];
+    private readonly Dictionary<int, Request> active = [];
+    private readonly HashSet<int> synced = [];
+    private readonly Dictionary<int, DateTime> smallSince = [];
+    private readonly Dictionary<int, Rectangle> normalRects = [];
+    private readonly Dictionary<Guid, Queue<DateTime>> crashes = [];
+    internal event Action<Request> Restart;
+    internal IReadOnlyDictionary<int, Request> Active => active;
+
+    internal MultiInstanceManager(SettingsManager settings)
+    {
+        this.settings = settings;
+        foreach (string name in new[] { "ROBLOX_singletonMutex", "ROBLOX_singletonEvent" })
+        {
+            try
+            {
+                held.Add(new Mutex(false, name, out bool created));
+                settings.Log($"Pre-acquired {name}: {(created ? "created" : "opened")}");
+            }
+            catch (Exception ex) { settings.Log($"Mutex {name}: {ex.GetType().Name}"); }
+        }
+        foreach (int id in Ids())
+        {
+            using var p = Player(id);
+            var match = settings.Options.Accounts.FirstOrDefault(a => p?.MainWindowTitle == "Roblox - " + a.Name);
+            if (match != null) Track(id, new Request(match, null));
+        }
+    }
+
+    internal static int[] Ids()
+    {
+        var ids = new List<int>();
+        foreach (var p in Process.GetProcessesByName(Client))
+            using (p) ids.Add(p.Id);
+        return ids.ToArray();
+    }
+
+    internal static Process Player(int id)
+    {
+        try
+        {
+            var p = Process.GetProcessById(id);
+            if (p.ProcessName.Equals(Client, StringComparison.OrdinalIgnoreCase)) return p;
+            p.Dispose();
+        }
+        catch (Exception ex) when (ex is ArgumentException or Win32Exception or InvalidOperationException) { }
+        return null;
+    }
+
+    internal static bool IsPlayer(int id) { using var p = Player(id); return p != null; }
+
+    internal void Track(int id, Request request)
+    {
+        if (request.Account == null) return;
+        active[id] = request;
+        request.Account.IsRunning = true;
+        synced.Remove(id);
+        if (request.Account.IsSmallWindow)
+        {
+            smallSince[id] = DateTime.UtcNow;
+            StackSmallWindows();
+        }
+    }
+
+    internal void RefreshMute() => synced.Clear();
+
+    internal void SetSmallWindow(IEnumerable<AccountItem> accounts, bool enabled)
+    {
+        var targets = accounts.Where(a => a != null).Distinct().ToArray();
+        if (targets.Length == 0) return;
+        var targetSet = targets.ToHashSet();
+        var changing = active
+            .Where(x => targetSet.Contains(x.Value.Account) && x.Value.Account.IsSmallWindow != enabled)
+            .Select(x => x.Key)
+            .ToArray();
+        if (enabled)
+        {
+            foreach (int id in changing)
+            {
+                normalRects.Remove(id);
+                CaptureNormalRect(id);
+            }
+        }
+        foreach (var account in targets) account.IsSmallWindow = enabled;
+        foreach (int id in changing)
+        {
+            if (enabled) smallSince[id] = DateTime.UtcNow;
+            else
+            {
+                smallSince.Remove(id);
+                RestoreNormal(id);
+            }
+        }
+        StackSmallWindows();
+    }
+
+    private void CaptureNormalRect(int id)
+    {
+        using var p = Player(id);
+        if (p == null) return;
+        IntPtr hwnd = p.MainWindowHandle;
+        if (hwnd == IntPtr.Zero || NativeWin32.IsIconic(hwnd) || NativeWin32.IsZoomed(hwnd)) return;
+        if (!NativeWin32.GetWindowRect(hwnd, out var r)) return;
+        int width = r.Right - r.Left, height = r.Bottom - r.Top;
+        if (width > 0 && height > 0) normalRects[id] = new Rectangle(r.Left, r.Top, width, height);
+    }
+
+    private void RestoreNormal(int id)
+    {
+        normalRects.TryGetValue(id, out var saved);
+        normalRects.Remove(id);
+        using var p = Player(id);
+        if (p == null || p.MainWindowHandle == IntPtr.Zero) return;
+        var area = SmallWindowLayout.PrimaryWorkArea();
+        PlaceWindow(p.MainWindowHandle, SmallWindowLayout.RestoreRect(saved, area));
+    }
+
+    private KeyValuePair<int, Request>[] OrderedSmallActive()
+    {
+        var accounts = settings.Options.Accounts;
+        return active
+            .Where(x => x.Value.Account?.IsSmallWindow == true)
+            .OrderBy(x =>
+            {
+                int index = accounts.IndexOf(x.Value.Account);
+                return index < 0 ? int.MaxValue : index;
+            })
+            .ThenBy(x => x.Key)
+            .ToArray();
+    }
+
+    private void StackSmallWindows()
+    {
+        var ordered = OrderedSmallActive();
+        if (ordered.Length == 0) return;
+        var slots = SmallWindowLayout.StackSlots(
+            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            using var p = Player(ordered[i].Key);
+            if (p != null && p.MainWindowHandle != IntPtr.Zero) PlaceWindow(p.MainWindowHandle, slots[i]);
+        }
+    }
+
+    private void EnforceSmallWindow(int id, IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !smallSince.TryGetValue(id, out var since)) return;
+        TimeSpan elapsed = DateTime.UtcNow - since;
+        if (elapsed >= SmallWindowLayout.LaunchGrace)
+        {
+            smallSince.Remove(id);
+            return;
+        }
+        if (!NativeWin32.GetWindowRect(hwnd, out var r)) return;
+        int width = r.Right - r.Left, height = r.Bottom - r.Top;
+        if (!SmallWindowLayout.ShouldReapply(width, height, elapsed)) return;
+        var ordered = OrderedSmallActive();
+        int index = Array.FindIndex(ordered, x => x.Key == id);
+        if (index < 0) return;
+        var slots = SmallWindowLayout.StackSlots(
+            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        var slot = slots[index];
+        if (r.Left == slot.X && r.Top == slot.Y && width == slot.Width && height == slot.Height) return;
+        PlaceWindow(hwnd, slot);
+    }
+
+    private static void PlaceWindow(IntPtr hwnd, Rectangle rect)
+    {
+        if (NativeWin32.IsIconic(hwnd) || NativeWin32.IsZoomed(hwnd)) NativeWin32.ShowWindow(hwnd, 9);
+        NativeWin32.SetWindowPos(hwnd, IntPtr.Zero, rect.X, rect.Y, rect.Width, rect.Height,
+            NativeWin32.SWP_NOSENDCHANGING | NativeWin32.SWP_NOZORDER | NativeWin32.SWP_NOACTIVATE);
+    }
+
+    internal int Tick(int second)
+    {
+        var ids = Ids();
+        foreach (var (id, request) in active.ToArray())
+        {
+            var account = request.Account;
+            if (!ids.Contains(id))
+            {
+                active.Remove(id);
+                synced.Remove(id);
+                smallSince.Remove(id);
+                normalRects.Remove(id);
+                account.IsRunning = false;
+                if (settings.Options.AutoRelaunch)
+                {
+                    if (!crashes.TryGetValue(account.Id, out var history)) crashes[account.Id] = history = new();
+                    var now = DateTime.UtcNow;
+                    while (history.Count > 0 && history.Peek() < now.AddMinutes(-5)) history.Dequeue();
+                    if (history.Count < 3) { history.Enqueue(now); Restart?.Invoke(request); }
+                    else settings.Log("Auto-relaunch paused after three retries in five minutes.");
+                }
+                continue;
+            }
+            using var p = Player(id);
+            if (p == null) continue;
+            try
+            {
+                IntPtr hwnd = p.MainWindowHandle;
+                string title = "Roblox - " + account.Name;
+                if (hwnd != IntPtr.Zero && p.MainWindowTitle != title)
+                    NativeWin32.SetWindowText(hwnd, title);
+                if (!synced.Contains(id) || (account.IsMuted && second % 5 == 0))
+                {
+                    if (AudioHelper.SetProcessMute(id, account.IsMuted)) synced.Add(id);
+                    else synced.Remove(id);
+                }
+                if (account.IsSmallWindow) EnforceSmallWindow(id, hwnd);
+            }
+            catch (InvalidOperationException) { }
+        }
+        if (settings.Options.LowerCpuExtra) Priorities(ids);
+        return ids.Length;
+    }
+
+    internal void Priorities(int[] ids)
+    {
+        var entries = new List<(int Id, DateTime Start)>();
+        foreach (int id in ids)
+        {
+            using var p = Player(id);
+            try { if (p != null) entries.Add((id, p.StartTime)); }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+        }
+        int primary = active.FirstOrDefault(x => x.Value.Account.IsMain).Key;
+        if (primary == 0) primary = entries.OrderBy(x => x.Start).FirstOrDefault().Id;
+        foreach (var entry in entries)
+        {
+            using var p = Player(entry.Id);
+            var priority = settings.Options.LowerCpuExtra && primary != entry.Id
+                ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal;
+            try { if (p != null && p.PriorityClass != priority) p.PriorityClass = priority; }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+        }
+    }
+
+    internal void Close(int id)
+    {
+        using var p = Player(id);
+        p?.Kill();
+        if (active.Remove(id, out var request)) request.Account.IsRunning = false;
+        synced.Remove(id);
+        smallSince.Remove(id);
+        normalRects.Remove(id);
+    }
+
+    public void Dispose()
+    {
+        foreach (var mutex in held) mutex.Dispose();
+    }
+}
+
+===== NativeWin32.cs =====
+using System;
+using System.Runtime.InteropServices;
+namespace Parallox;
+public static class RamHelper {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct VM_COUNTERS_EX2 {
+        public UIntPtr PeakVirtualSize;
+        public UIntPtr VirtualSize;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+        public UIntPtr PrivateUsage;
+        public UIntPtr PrivateWorkingSetSize;
+        public ulong SharedCommitUsage;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr ProcessHandle,
+        int ProcessInformationClass,
+        ref VM_COUNTERS_EX2 ProcessInformation,
+        int ProcessInformationLength,
+        out int ReturnLength);
+
+    public static long GetPrivateWorkingSet(int pid) {
+        IntPtr h = OpenProcess(0x1000, false, pid);
+        if (h == IntPtr.Zero) return -1;
+        try {
+            VM_COUNTERS_EX2 vm = new VM_COUNTERS_EX2();
+            int retLen = 0;
+            int status = NtQueryInformationProcess(h, 3, ref vm, Marshal.SizeOf(typeof(VM_COUNTERS_EX2)), out retLen);
+            if (status == 0) {
+                return (long)vm.PrivateWorkingSetSize.ToUInt64();
+            }
+            return -1;
+        } finally {
+            CloseHandle(h);
+        }
+    }
+}
+
+public static class NativeWin32 {
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool SetWindowText(IntPtr hWnd, string lpString);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+    public const uint SWP_NOSENDCHANGING = 0x0400;
+    public const uint SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOACTIVATE = 0x0010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForSystem();
+
+}
+
+===== ProfileStore.cs =====
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Parallox;
+
+// Profiles are opaque snapshots. No ticket or cookie is parsed or sent over the network.
+internal sealed class ProfileStore(SettingsManager settings)
+{
+    internal const int MaxProfileNameLength = 100;
+    private sealed record Snapshot(byte[] Session, byte[] Storage);
+    private readonly string cookie = Path.Combine(SettingsManager.Roblox, "LocalStorage", "RobloxCookies.dat");
+    private readonly string storage = Path.Combine(SettingsManager.Roblox, "LocalStorage", "appStorage.json");
+    private string FileFor(AccountItem item) => Path.Combine(settings.Root, "Profiles", item.Id.ToString("N") + ".dat");
+
+    private static byte[] Read(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
+    private Snapshot Current() => new(Read(cookie), Read(storage));
+
+    // Reads only the display name from local app storage. Never reads login cookies or uses the network.
+    internal string TryGetActiveRobloxUsername() => TryGetUsername(storage);
+
+    internal static string TryGetUsername(string storagePath)
+    {
+        try
+        {
+            if (!File.Exists(storagePath)) return null;
+            using var stream = new FileStream(storagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var document = JsonDocument.Parse(stream);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (!property.Name.Equals("Username", StringComparison.OrdinalIgnoreCase)) continue;
+                return property.Value.ValueKind == JsonValueKind.String
+                    ? SanitizeProfileName(property.Value.GetString())
+                    : null;
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+            or NotSupportedException or ArgumentException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    internal static string SanitizeProfileName(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var cleaned = new string(value.Trim().Where(c => !IsDisallowedProfileNameCharacter(c)).ToArray()).Trim();
+        if (cleaned.Length == 0) return null;
+        if (cleaned.Length > MaxProfileNameLength) cleaned = cleaned[..MaxProfileNameLength].TrimEnd();
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    private static bool IsDisallowedProfileNameCharacter(char c) =>
+        char.IsControl(c) || c is '\u2028' or '\u2029';
+
+    internal static string SuggestProfileName(string username, IEnumerable<string> existingNames, int fallbackNumber)
+    {
+        username = SanitizeProfileName(username);
+        return username == null ? $"Account_{fallbackNumber}" : UniqueProfileName(username, existingNames);
+    }
+
+    internal static string UniqueProfileName(string preferred, IEnumerable<string> existingNames)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in existingNames ?? [])
+            if (!string.IsNullOrWhiteSpace(name)) names.Add(name.Trim());
+        if (!names.Contains(preferred)) return preferred;
+        for (int number = 2; ; number++)
+        {
+            string suffix = $" ({number})";
+            int maxBase = MaxProfileNameLength - suffix.Length;
+            string baseName = preferred.Length <= maxBase ? preferred : preferred[..maxBase].TrimEnd();
+            string candidate = baseName + suffix;
+            if (!names.Contains(candidate)) return candidate;
+        }
+    }
+
+    internal void Save(AccountItem item)
+    {
+        var state = Current();
+        if (state.Session is not { Length: > 0 }) throw new InvalidOperationException("Sign in to Roblox first.");
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(state);
+        try
+        {
+            var encrypted = ProtectedData.Protect(data, item.Id.ToByteArray(), DataProtectionScope.CurrentUser);
+            SettingsManager.Write(FileFor(item), Convert.ToBase64String(encrypted));
+            item.SavedText = $"Saved {DateTime.Now:yyyy-MM-dd HH:mm}";
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
+    internal void Remove(AccountItem item) => File.Delete(FileFor(item));
+
+    internal void Restore(AccountItem item)
+    {
+        byte[] data = ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(FileFor(item))),
+            item.Id.ToByteArray(), DataProtectionScope.CurrentUser);
+        try
+        {
+            var state = JsonSerializer.Deserialize<Snapshot>(data);
+            if (state?.Session is not { Length: > 0 }) throw new InvalidDataException();
+            Switch(state);
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
+    internal void NewLogin() => Switch(new Snapshot(null, null));
+
+    private void Switch(Snapshot next)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(cookie));
+        var previous = Current();
+        static void Put(string path, byte[] value) => SettingsManager.Retry(() =>
+        {
+            if (value == null) File.Delete(path);
+            else File.WriteAllBytes(path, value);
+        });
+        try { Put(storage, next.Storage); Put(cookie, next.Session); }
+        catch
+        {
+            Put(storage, previous.Storage);
+            Put(cookie, previous.Session);
+            throw;
+        }
+    }
+}
+
+===== SettingsManager.cs =====
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Xml.Linq;
+
+namespace Parallox;
+
+internal sealed class Preferences
+{
+    public int DefaultFps { get; set; } = 60;
+    public int DefaultGraphics { get; set; }
+    public int DelaySeconds { get; set; } = 4;
+    public bool AlwaysOnTop { get; set; }
+    public bool MinimizeToTray { get; set; }
+    public bool LowerCpuExtra { get; set; }
+    public bool AutoRelaunch { get; set; }
+    public string[] LastSelected { get; set; } = [];
+    public List<AccountItem> Accounts { get; set; } = [];
+}
+
+internal sealed class SettingsManager
+{
+    internal static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    internal static readonly string Roblox = Path.Combine(Local, "Roblox");
+    internal static readonly string[] Bootstrappers = ["Fishstrap", "Bloxstrap", "Voidstrap"];
+    internal readonly string Root;
+    internal readonly Preferences Options;
+    internal readonly Dictionary<string,string> Servers;
+    private readonly string gameRoot;
+    private readonly string localRoot;
+    private readonly object logLock = new();
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, IgnoreReadOnlyProperties = true };
+
+    internal SettingsManager(string root = null, string game = null, string local = null)
+    {
+        Root = root ?? Path.Combine(Local, "Parallox");
+        gameRoot = game ?? Roblox;
+        localRoot = local ?? Local;
+        Directory.CreateDirectory(Root);
+        Options = Read<Preferences>("config.json");
+        Servers = Read<Dictionary<string,string>>("servers.json");
+        foreach (var a in Options.Accounts) a.IsRunning = false;
+    }
+
+    private T Read<T>(string name) where T : class, new()
+    {
+        string path = Path.Combine(Root, name);
+        return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? new T() : new T();
+    }
+
+    internal void Save() => Write(Path.Combine(Root, "config.json"), JsonSerializer.Serialize(Options, Json));
+    internal void SaveServers() => Write(Path.Combine(Root, "servers.json"), JsonSerializer.Serialize(Servers, Json));
+
+    internal static void Retry(Action action)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { action(); return; }
+            catch (IOException) when (i < 5) { Thread.Sleep(150); }
+        }
+    }
+
+    internal static void Write(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, text);
+            Retry(() => File.Move(tmp, path, true));
+        }
+        finally { File.Delete(tmp); }
+    }
+
+    internal void Log(string message)
+    {
+        lock (logLock)
+        {
+            try
+            {
+                string path = Path.Combine(Root, "debug.log");
+                File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss.fff}] {message}\r\n");
+                var lines = File.ReadAllLines(path);
+                if (lines.Length > 200) File.WriteAllLines(path, lines[^150..]);
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.GetType().Name); }
+        }
+    }
+
+    internal static string ActiveVersionExe(string localRoot, string bootstrapper)
+    {
+        string baseDir = Path.Combine(localRoot, bootstrapper);
+        foreach (string stateName in new[] { "RobloxState.json", "PlayerState.json", "State.json" })
+        {
+            try
+            {
+                string statePath = Path.Combine(baseDir, stateName);
+                if (!File.Exists(statePath)) continue;
+                using var document = JsonDocument.Parse(File.ReadAllText(statePath));
+                string guid = VersionGuid(document.RootElement);
+                if (string.IsNullOrWhiteSpace(guid)) continue;
+                string folder = guid.StartsWith("version-", StringComparison.OrdinalIgnoreCase) ? guid : "version-" + guid;
+                string exe = Path.Combine(baseDir, "Versions", folder, "RobloxPlayerBeta.exe");
+                if (File.Exists(exe)) return exe;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or NotSupportedException or ArgumentException) { }
+        }
+        string staticExe = Path.Combine(baseDir, "Versions", "WindowsPlayer", "RobloxPlayerBeta.exe");
+        return File.Exists(staticExe) ? staticExe : null;
+    }
+
+    private static string VersionGuid(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        if (root.TryGetProperty("Player", out var player) && player.ValueKind == JsonValueKind.Object &&
+            player.TryGetProperty("VersionGuid", out var nested) && nested.ValueKind == JsonValueKind.String)
+            return nested.GetString();
+        return root.TryGetProperty("VersionGuid", out var direct) && direct.ValueKind == JsonValueKind.String
+            ? direct.GetString() : null;
+    }
+
+    internal static void ClearReadOnly(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    internal void Apply(string player, AccountItem account = null)
+    {
+        int limit = account?.FpsLimit ?? 0;
+        int fps = limit > 0 ? limit : Options.DefaultFps;
+        int gfx = account?.GraphicsLevel is >= 0 and <= 10 ? account.GraphicsLevel : Options.DefaultGraphics;
+        string path = Path.Combine(gameRoot, "GlobalBasicSettings_13.xml");
+        var xml = File.Exists(path) ? XDocument.Load(path, LoadOptions.PreserveWhitespace) :
+            XDocument.Parse("<roblox version=\"4\"><Item class=\"UserGameSettings\" referent=\"RBX0\"><Properties/></Item></roblox>");
+        var props = xml.Descendants("Item").FirstOrDefault(x => (string)x.Attribute("class") == "UserGameSettings")
+            ?.Element("Properties") ?? throw new InvalidDataException("Missing user settings");
+        void Set(string name, string type, int value)
+        {
+            var entries = props.Elements().Where(x => (string)x.Attribute("name") == name).ToArray();
+            var tag = new XElement(type, new XAttribute("name", name), value);
+            if (entries.Length == 0) props.AddFirst(tag);
+            else entries[0].ReplaceWith(tag);
+            foreach (var extra in entries.Skip(1)) extra.Remove();
+        }
+        Set("FramerateCap", "int", fps);
+        Set("SavedQualityLevel", "token", gfx);
+        ClearReadOnly(path);
+        Write(path, xml.ToString(SaveOptions.DisableFormatting));
+
+        var roots = new List<string>();
+        foreach (string bootstrapper in Bootstrappers)
+        {
+            string mods = Path.Combine(localRoot, bootstrapper, "Modifications");
+            if (Directory.Exists(mods)) roots.Add(mods);
+            string active = ActiveVersionExe(localRoot, bootstrapper);
+            if (active != null) roots.Add(Path.GetDirectoryName(active));
+        }
+        if (player != null) roots.Add(Path.GetDirectoryName(player));
+        foreach (var folder in roots.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string file = Path.Combine(folder, "ClientSettings", "ClientAppSettings.json");
+            if (limit == 0 && !File.Exists(file)) continue;
+            var flags = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file))?.AsObject()
+                ?? throw new InvalidDataException("Invalid client settings") : new JsonObject();
+            const string key = "DFIntTaskSchedulerTargetFps";
+            if (limit > 0) flags[key] = limit;
+            else if (!flags.Remove(key)) continue;
+            ClearReadOnly(file);
+            if (flags.Count == 0) Retry(() => File.Delete(file));
+            else Write(file, flags.ToJsonString(Json));
+        }
+        Log($"Settings fps={fps} gfx={gfx} override={limit}");
+    }
+}
+
+===== SmallWindowLayout.cs =====
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace Parallox;
+
+// Pure slot math plus primary-display helpers for the compact right-edge window stack.
+internal static class SmallWindowLayout
+{
+    internal const int LogicalWidth = 400;
+    internal const int LogicalHeight = 300;
+    internal const int DefaultNormalWidth = 1024;
+    internal const int DefaultNormalHeight = 720;
+    internal const int Gap = 10;
+    internal const int EdgePadding = 10;
+    internal const int SnapMinWidth = 800;
+    internal const int SnapMinHeight = 600;
+    internal static readonly TimeSpan LaunchGrace = TimeSpan.FromSeconds(8);
+
+    private static double SafeScale(double dpiScale) =>
+        double.IsFinite(dpiScale) && dpiScale > 0 ? dpiScale : 1.0;
+
+    private static int ScalePixels(int logical, double dpiScale) =>
+        Math.Max(1, (int)Math.Round(logical * SafeScale(dpiScale), MidpointRounding.AwayFromZero));
+
+    internal static Size CompactSize(Rectangle area, double dpiScale)
+    {
+        double scale = SafeScale(dpiScale);
+        int width = (int)Math.Round(LogicalWidth * scale, MidpointRounding.AwayFromZero);
+        int height = (int)Math.Round(LogicalHeight * scale, MidpointRounding.AwayFromZero);
+        width = Math.Clamp(width, 1, Math.Max(1, area.Width));
+        height = Math.Clamp(height, 1, Math.Max(1, area.Height));
+        return new Size(width, height);
+    }
+
+    internal static Rectangle[] StackSlots(Rectangle area, int count, double dpiScale = 1.0)
+    {
+        if (count <= 0 || area.Width <= 0 || area.Height <= 0) return [];
+        var size = CompactSize(area, dpiScale);
+        int padding = ScalePixels(EdgePadding, dpiScale);
+        int gap = ScalePixels(Gap, dpiScale);
+        int slotWidth = Math.Min(size.Width, area.Width);
+        int slotHeight = Math.Min(size.Height, area.Height);
+
+        int usable = area.Height - padding * 2;
+        int rows = usable >= slotHeight ? 1 + (usable - slotHeight) / (slotHeight + gap) : 1;
+
+        int top = area.Top + padding;
+        if (top + slotHeight > area.Bottom) top = area.Bottom - slotHeight;
+        if (top < area.Top) top = area.Top;
+
+        int right = area.Right - padding - slotWidth;
+        if (right < area.Left) right = area.Right - slotWidth;
+        if (right < area.Left) right = area.Left;
+
+        var slots = new Rectangle[count];
+        for (int i = 0; i < count; i++)
+        {
+            int column = i / rows;
+            int row = i % rows;
+            int x = right - column * (slotWidth + gap);
+            if (x < area.Left) x = area.Left;
+            int y = top + row * (slotHeight + gap);
+            slots[i] = new Rectangle(x, y, slotWidth, slotHeight);
+        }
+        return slots;
+    }
+
+    internal static Rectangle RestoreRect(Rectangle saved, Rectangle area)
+    {
+        if (saved.Width > 0 && saved.Height > 0 && area.Width > 0 && area.Height > 0)
+        {
+            int width = Math.Min(saved.Width, area.Width);
+            int height = Math.Min(saved.Height, area.Height);
+            int x = Math.Clamp(saved.X, area.Left, area.Right - width);
+            int y = Math.Clamp(saved.Y, area.Top, area.Bottom - height);
+            return new Rectangle(x, y, width, height);
+        }
+        return Centered(area, DefaultNormalWidth, DefaultNormalHeight);
+    }
+
+    internal static Rectangle Centered(Rectangle area, int width, int height)
+    {
+        int w = Math.Clamp(width, 1, Math.Max(1, area.Width));
+        int h = Math.Clamp(height, 1, Math.Max(1, area.Height));
+        return new Rectangle(area.Left + (area.Width - w) / 2, area.Top + (area.Height - h) / 2, w, h);
+    }
+
+    internal static bool ShouldReapply(int width, int height, TimeSpan elapsed) =>
+        elapsed >= TimeSpan.Zero && elapsed < LaunchGrace &&
+        width >= SnapMinWidth && height >= SnapMinHeight;
+
+    internal static int[] LayoutTargets(IEnumerable<int> ids, Func<int, bool> isSmallWindow, Func<int, bool> isMain) =>
+        ids.Where(id => !isSmallWindow(id)).OrderByDescending(id => isMain(id)).ToArray();
+
+    internal static Rectangle PrimaryWorkArea()
+    {
+        var screen = Screen.PrimaryScreen;
+        return screen != null ? screen.WorkingArea : SystemInformation.WorkingArea;
+    }
+
+    internal static double PrimaryDpiScale()
+    {
+        try
+        {
+            uint dpi = NativeWin32.GetDpiForSystem();
+            return dpi > 0 ? dpi / 96.0 : 1.0;
+        }
+        catch (EntryPointNotFoundException) { return 1.0; }
+    }
+}
+
