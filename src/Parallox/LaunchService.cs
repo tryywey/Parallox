@@ -15,6 +15,7 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
     MultiInstanceManager instances, HandleHelper handles)
 {
     private readonly Queue<Request> pending = new();
+    private readonly LaunchSettingsGuard settingsGuard = new();
     private CancellationTokenSource current;
     private string lastPlayer;
     internal bool Busy => current != null;
@@ -72,7 +73,8 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         }
         foreach (var bs in Bootstrappers)
         {
-            var path = Newest([Path.Combine(Local, bs, "Versions")]);
+            var path = SettingsManager.ActiveVersionExe(Local, bs)
+                ?? Newest([Path.Combine(Local, bs, "Versions")]);
             if (path != null) return path;
         }
         var roots = new List<string>();
@@ -143,7 +145,7 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
                     profiles.Restore(main);
             }
             catch (Exception ex) { settings.Log("Main profile restore failed: " + ex.GetType().Name); error = "Could not restore main profile"; }
-            if (!ResetDefaults()) error = "Could not restore default settings";
+            if (!RestoreDefaults()) error = "Could not restore default settings";
             current.Dispose();
             current = null;
             Status?.Invoke(error ?? "Ready");
@@ -151,16 +153,42 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         }
     }
 
+    internal bool RestoreDefaults()
+    {
+        try
+        {
+            var pendingHome = settingsGuard.PendingAccount();
+            if (pendingHome == null) return ResetDefaults();
+            if (ReferenceEquals(settingsGuard.AppliedAccount, pendingHome)) return true;
+            ApplyProfileSettings(settings, lastPlayer ?? GetRobloxExe(), pendingHome);
+            settingsGuard.Applied(pendingHome);
+            return true;
+        }
+        catch (Exception ex) { settings.Log("Settings restore failed: " + ex.GetType().Name); return false; }
+    }
+
     internal bool ResetDefaults()
     {
         try
         {
             if (lastPlayer != null || File.Exists(Path.Combine(Roblox, "GlobalBasicSettings_13.xml")))
-                settings.Apply(lastPlayer ?? GetRobloxExe());
+                ApplyProfileSettings(settings, lastPlayer ?? GetRobloxExe(), null);
+            settingsGuard.Applied(null);
             return true;
         }
         catch (Exception ex) { settings.Log("Reset failed: " + ex.GetType().Name); return false; }
     }
+
+    // Home-screen windows read the shared settings when the user later joins a game, so keep
+    // the last blank launch's profile settings applied until those windows close.
+    internal void Tick()
+    {
+        if (settingsGuard.ShouldRestore(Busy)) RestoreDefaults();
+    }
+
+    // Settings are independent of whether the request has a Place ID; both paths use this.
+    internal static void ApplyProfileSettings(SettingsManager settings, string player, AccountItem account)
+        => settings.Apply(player, account);
 
     internal static bool UseFish(int running, string fish) => running == 0 && fish != null;
 
@@ -182,7 +210,8 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         if (request.NewLogin) profiles.NewLogin();
         else if (account != null) profiles.Restore(account);
         lastPlayer = player;
-        settings.Apply(player, account);
+        ApplyProfileSettings(settings, player, account);
+        settingsGuard.Applied(account);
 
         var tags = new List<string>();
         if (account?.FpsLimit > 0) tags.Add(account.FpsLimit + " FPS");
@@ -195,6 +224,7 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         settings.Log($"Launching mode={(useFish ? "Fishstrap" : "DirectRoblox")} existing={known.Count} join={request.Target != null}");
         using var started = Process.Start(start);
         int id = await WaitForWindow(known, request.Target != null, token);
+        if (request.Target == null) settingsGuard.HomeLaunched(id, account);
         instances.Track(id, request);
         settings.Log($"Spawned PID={id}");
         await Task.Delay(TimeSpan.FromSeconds(Math.Max(request.Target == null ? 4 : 7, settings.Options.DelaySeconds)), token);
@@ -229,4 +259,29 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         }
         throw new TimeoutException("Timed out waiting for a Roblox window.");
     }
+}
+
+internal sealed class LaunchSettingsGuard
+{
+    private readonly List<(int Pid, AccountItem Account)> homes = [];
+    internal AccountItem AppliedAccount { get; private set; }
+    internal bool HasPendingHome => homes.Count > 0;
+    internal bool ShouldRestore(bool busy) => !busy && HasPendingHome;
+
+    internal void Applied(AccountItem account) => AppliedAccount = account;
+
+    internal void HomeLaunched(int pid, AccountItem account)
+    {
+        if (account == null) return;
+        homes.RemoveAll(x => x.Pid == pid);
+        homes.Add((pid, account));
+    }
+
+    internal AccountItem PendingAccount(Func<int, bool> alive)
+    {
+        homes.RemoveAll(x => !alive(x.Pid));
+        return homes.Count == 0 ? null : homes[^1].Account;
+    }
+
+    internal AccountItem PendingAccount() => PendingAccount(MultiInstanceManager.IsPlayer);
 }

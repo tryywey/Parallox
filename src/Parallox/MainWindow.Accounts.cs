@@ -41,8 +41,9 @@ public partial class MainWindow
             CtxSetMain.IsEnabled = CtxNote.IsEnabled = CtxRename.IsEnabled = selected.Length == 1;
             CtxDelete.IsEnabled = selected.Length == 1 && !running && !launcher.Busy;
             CtxSetMain.Header = One?.IsMain == true ? "Unset Main" : "Set as Main";
-            CtxMute.IsEnabled = CtxFps.IsEnabled = CtxGraphics.IsEnabled = any;
+            CtxMute.IsEnabled = CtxSmallWindow.IsEnabled = CtxFps.IsEnabled = CtxGraphics.IsEnabled = any;
             CtxMute.IsChecked = any && selected.All(a => a.IsMuted);
+            CtxSmallWindow.IsChecked = any && selected.All(a => a.IsSmallWindow);
             foreach (var menu in new[] { CtxFps, CtxGraphics })
             {
                 bool fps = menu == CtxFps;
@@ -90,6 +91,12 @@ public partial class MainWindow
         {
             foreach (var item in Selected) item.IsMuted = CtxMute.IsChecked;
             instances.RefreshMute();
+            Tick();
+            Save();
+        };
+        CtxSmallWindow.Click += (_, _) =>
+        {
+            instances.SetSmallWindow(Selected, CtxSmallWindow.IsChecked);
             Tick();
             Save();
         };
@@ -184,8 +191,12 @@ public partial class MainWindow
     private void ArrangePlayers(string mode)
     {
         var area = FormsArea();
-        var ids = MultiInstanceManager.Ids().OrderByDescending(i =>
-            instances.Active.TryGetValue(i, out var r) && r.Account.IsMain).ToArray();
+        var allIds = MultiInstanceManager.Ids();
+        bool IsMain(int id) => instances.Active.TryGetValue(id, out var r) && r.Account.IsMain;
+        bool IsSmall(int id) => instances.Active.TryGetValue(id, out var r) && r.Account.IsSmallWindow;
+        var ids = mode == "Minimize"
+            ? allIds.OrderByDescending(IsMain).ToArray()
+            : SmallWindowLayout.LayoutTargets(allIds, IsSmall, IsMain);
         for (int i = 0; i < ids.Length; i++)
         {
             using var player = MultiInstanceManager.Player(ids[i]);

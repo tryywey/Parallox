@@ -12,6 +12,7 @@ public class AccountItem : INotifyPropertyChanged {
     private bool _isRunning = false;
     private bool _isMain = false;
     private bool _isMuted = false;
+    private bool _isSmallWindow = false;
 
     public string Name {
         get { return _name; }
@@ -20,7 +21,7 @@ public class AccountItem : INotifyPropertyChanged {
 
     public string Note {
         get { return _note; }
-        set { _note = value; OnPropertyChanged("Note"); OnPropertyChanged("SubLabel"); OnPropertyChanged("HasSubLabel"); OnPropertyChanged("RowToolTip"); }
+        set { _note = value; OnPropertyChanged("Note"); NotifyMetaChanged(); }
     }
 
     public string SavedText {
@@ -30,18 +31,21 @@ public class AccountItem : INotifyPropertyChanged {
 
     public int FpsLimit {
         get { return _fpsLimit; }
-        set { _fpsLimit = value; OnPropertyChanged("FpsLimit"); OnPropertyChanged("SubLabel"); OnPropertyChanged("HasSubLabel"); OnPropertyChanged("RowToolTip"); }
+        set { _fpsLimit = value; OnPropertyChanged("FpsLimit"); NotifyMetaChanged(); }
     }
 
     public int GraphicsLevel {
         get { return _graphicsLevel; }
-        set {
-            _graphicsLevel = value;
-            OnPropertyChanged("GraphicsLevel");
-            OnPropertyChanged("SubLabel");
-            OnPropertyChanged("HasSubLabel");
-            OnPropertyChanged("RowToolTip");
-        }
+        set { _graphicsLevel = value; OnPropertyChanged("GraphicsLevel"); NotifyMetaChanged(); }
+    }
+
+    private void NotifyMetaChanged() {
+        OnPropertyChanged("SubLabel");
+        OnPropertyChanged("HasSubLabel");
+        OnPropertyChanged("HasMainSeparator");
+        OnPropertyChanged("HasMetaText");
+        OnPropertyChanged("HasRowMeta");
+        OnPropertyChanged("RowToolTip");
     }
     private string GraphicsLabel {
         get { return _graphicsLevel == 0 ? "Gfx Auto" : "Gfx " + _graphicsLevel; }
@@ -55,28 +59,51 @@ public class AccountItem : INotifyPropertyChanged {
 
     public bool IsMain {
         get { return _isMain; }
-        set { _isMain = value; OnPropertyChanged("IsMain"); OnPropertyChanged("SubLabel"); OnPropertyChanged("HasSubLabel"); OnPropertyChanged("RowToolTip"); }
+        set {
+            _isMain = value;
+            OnPropertyChanged("IsMain");
+            OnPropertyChanged("HasMainSeparator");
+            OnPropertyChanged("HasMetaText");
+            OnPropertyChanged("HasRowMeta");
+            OnPropertyChanged("RowToolTip");
+        }
     }
 
     public bool IsMuted {
         get { return _isMuted; }
-        set { _isMuted = value; OnPropertyChanged("IsMuted"); OnPropertyChanged("SubLabel"); OnPropertyChanged("HasSubLabel"); OnPropertyChanged("RowToolTip"); }
+        set { _isMuted = value; OnPropertyChanged("IsMuted"); OnPropertyChanged("HasRowMeta"); OnPropertyChanged("RowToolTip"); }
     }
 
+    public bool IsSmallWindow {
+        get { return _isSmallWindow; }
+        set { _isSmallWindow = value; OnPropertyChanged("IsSmallWindow"); OnPropertyChanged("HasRowMeta"); OnPropertyChanged("RowToolTip"); }
+    }
+
+    // Metadata text excludes the Main badge so the UI can color Main and details separately.
     public string SubLabel {
         get {
             List<string> parts = new List<string>();
-            if (_isMain) parts.Add("Main");
             if (_fpsLimit > 0) parts.Add(_fpsLimit + " FPS");
             if (_graphicsLevel >= 0) parts.Add(GraphicsLabel);
-            if (_isMuted) parts.Add("Muted");
             if (!string.IsNullOrWhiteSpace(_note)) parts.Add(_note.Trim());
             return string.Join(" \u00B7 ", parts);
         }
     }
 
     public bool HasSubLabel {
-        get { return _isMain || _fpsLimit > 0 || _graphicsLevel >= 0 || _isMuted || !string.IsNullOrWhiteSpace(_note); }
+        get { return _fpsLimit > 0 || _graphicsLevel >= 0 || !string.IsNullOrWhiteSpace(_note); }
+    }
+
+    public bool HasMainSeparator {
+        get { return _isMain && HasSubLabel; }
+    }
+
+    public bool HasMetaText {
+        get { return _isMain || HasSubLabel; }
+    }
+
+    public bool HasRowMeta {
+        get { return HasMetaText || _isMuted || _isSmallWindow; }
     }
 
     public string RowToolTip {
@@ -89,6 +116,7 @@ public class AccountItem : INotifyPropertyChanged {
             if (_fpsLimit > 0) tags.Add("FPS cap: " + _fpsLimit);
             if (_graphicsLevel >= 0) tags.Add(GraphicsLabel);
             if (_isMuted) tags.Add("Audio muted");
+            if (_isSmallWindow) tags.Add("Small Window");
             if (tags.Count > 0) lines.Add(string.Join(" \u00B7 ", tags));
             if (!string.IsNullOrWhiteSpace(_note)) lines.Add("Note: " + _note.Trim());
             return string.Join("\n", lines);

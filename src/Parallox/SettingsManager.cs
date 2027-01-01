@@ -91,6 +91,51 @@ internal sealed class SettingsManager
         }
     }
 
+    internal static string ActiveVersionExe(string localRoot, string bootstrapper)
+    {
+        string baseDir = Path.Combine(localRoot, bootstrapper);
+        foreach (string stateName in new[] { "RobloxState.json", "PlayerState.json", "State.json" })
+        {
+            try
+            {
+                string statePath = Path.Combine(baseDir, stateName);
+                if (!File.Exists(statePath)) continue;
+                using var document = JsonDocument.Parse(File.ReadAllText(statePath));
+                string guid = VersionGuid(document.RootElement);
+                if (string.IsNullOrWhiteSpace(guid)) continue;
+                string folder = guid.StartsWith("version-", StringComparison.OrdinalIgnoreCase) ? guid : "version-" + guid;
+                string exe = Path.Combine(baseDir, "Versions", folder, "RobloxPlayerBeta.exe");
+                if (File.Exists(exe)) return exe;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or NotSupportedException or ArgumentException) { }
+        }
+        string staticExe = Path.Combine(baseDir, "Versions", "WindowsPlayer", "RobloxPlayerBeta.exe");
+        return File.Exists(staticExe) ? staticExe : null;
+    }
+
+    private static string VersionGuid(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        if (root.TryGetProperty("Player", out var player) && player.ValueKind == JsonValueKind.Object &&
+            player.TryGetProperty("VersionGuid", out var nested) && nested.ValueKind == JsonValueKind.String)
+            return nested.GetString();
+        return root.TryGetProperty("VersionGuid", out var direct) && direct.ValueKind == JsonValueKind.String
+            ? direct.GetString() : null;
+    }
+
+    internal static void ClearReadOnly(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     internal void Apply(string player, AccountItem account = null)
     {
         int limit = account?.FpsLimit ?? 0;
@@ -111,11 +156,19 @@ internal sealed class SettingsManager
         }
         Set("FramerateCap", "int", fps);
         Set("SavedQualityLevel", "token", gfx);
+        ClearReadOnly(path);
         Write(path, xml.ToString(SaveOptions.DisableFormatting));
 
-        var roots = Bootstrappers.Select(b => Path.Combine(localRoot, b, "Modifications")).Where(Directory.Exists).ToList();
+        var roots = new List<string>();
+        foreach (string bootstrapper in Bootstrappers)
+        {
+            string mods = Path.Combine(localRoot, bootstrapper, "Modifications");
+            if (Directory.Exists(mods)) roots.Add(mods);
+            string active = ActiveVersionExe(localRoot, bootstrapper);
+            if (active != null) roots.Add(Path.GetDirectoryName(active));
+        }
         if (player != null) roots.Add(Path.GetDirectoryName(player));
-        foreach (var folder in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var folder in roots.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string file = Path.Combine(folder, "ClientSettings", "ClientAppSettings.json");
             if (limit == 0 && !File.Exists(file)) continue;
@@ -124,6 +177,7 @@ internal sealed class SettingsManager
             const string key = "DFIntTaskSchedulerTargetFps";
             if (limit > 0) flags[key] = limit;
             else if (!flags.Remove(key)) continue;
+            ClearReadOnly(file);
             if (flags.Count == 0) Retry(() => File.Delete(file));
             else Write(file, flags.ToJsonString(Json));
         }

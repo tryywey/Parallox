@@ -288,6 +288,7 @@
             <Setter Property="Padding" Value="7,3"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -377,6 +378,12 @@
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#3C3C3C"/>
                                 <Setter TargetName="focusBar" Property="Visibility" Value="Visible"/>
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Background" Value="#202020"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#2A2A2A"/>
+                                <Setter Property="Foreground" Value="#555555"/>
+                                <Setter Property="CaretBrush" Value="Transparent"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -412,6 +419,20 @@
             </Setter>
         </Style>
 
+        <Style x:Key="MetaIcon" TargetType="Path">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="#7E7E7E"/>
+            <Setter Property="StrokeThickness" Value="1.1"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
         <Style x:Key="WinAccountRow" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,1,0,1"/>
             <Setter Property="Padding" Value="0"/>
@@ -423,17 +444,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="row" Background="Transparent" CornerRadius="4" Padding="0,0,6,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="9"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="pill" Width="3" Height="16" CornerRadius="1.5"
-                                        Background="#9ED4BE" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                        Margin="2,0,0,0" Visibility="Collapsed"/>
-                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
-                            </Grid>
+                        <Border x:Name="row" Background="Transparent" CornerRadius="4" Padding="9,0,6,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -441,7 +453,6 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="row" Property="Background" Value="#242E2A"/>
-                                <Setter TargetName="pill" Property="Visibility" Value="Visible"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -506,6 +517,7 @@
                                     <Separator/>
                                     <MenuItem x:Name="CtxSetMain" Header="Set as Main"/>
                                     <MenuItem x:Name="CtxMute" Header="Mute audio" IsCheckable="True"/>
+                                    <MenuItem x:Name="CtxSmallWindow" Header="Small Window" IsCheckable="True"/>
                                     <MenuItem x:Name="CtxFps" Header="FPS limit">
                                         <MenuItem Header="Default" Tag="0" IsCheckable="True"/>
                                         <Separator/>
@@ -540,8 +552,8 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto" MaxWidth="128"/>
                                             <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <CheckBox Grid.Column="0" Style="{StaticResource WinCheckBox}"
@@ -560,30 +572,105 @@
                                                 </Style>
                                             </Ellipse.Style>
                                         </Ellipse>
-                                        <Viewbox Grid.Column="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding Name}"
+                                        <TextBlock Grid.Column="2" Text="{Binding Name}"
                                                    Foreground="#EAEAEA" FontSize="12.5"
-                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </Viewbox>
-                                        <Viewbox Grid.Column="3" Margin="8,0,4,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding SubLabel}"
-                                                       FontSize="11" VerticalAlignment="Center"
-                                                       MaxWidth="180" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="#737373"/>
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasSubLabel}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsMain}" Value="True">
-                                                                <Setter Property="Foreground" Value="#84B5A1"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                   Margin="0,0,8,0"/>
+                                        <Viewbox Grid.Column="3" Margin="0,0,4,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Viewbox.Style>
+                                                <Style TargetType="Viewbox">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasRowMeta}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Viewbox.Style>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Main" FontSize="11" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#9ED4BE"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsMain}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="&#xB7;" FontSize="11" Margin="5,0,5,0" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#737373"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasMainSeparator}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding SubLabel}"
+                                                           FontSize="11" VerticalAlignment="Center"
+                                                           MaxWidth="180" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#737373"/>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasSubLabel}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
+                                                            <Setter Property="Margin" Value="0"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasMetaText}" Value="True">
+                                                                    <Setter Property="Margin" Value="8,0,0,0"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </StackPanel.Style>
+                                                    <Path Data="M 1.5,4.25 L 4.25,4.25 L 7,1.75 L 7,10.25 L 4.25,7.75 L 1.5,7.75 Z M 9.25,4.5 L 11.25,7.25 M 11.25,4.5 L 9.25,7.25"
+                                                          ToolTip="Muted">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource MetaIcon}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <Path Data="M 1.5,2.25 L 10.5,2.25 L 10.5,9.75 L 1.5,9.75 Z M 5.5,5.5 L 9.25,5.5 L 9.25,8.5 L 5.5,8.5 Z"
+                                                          ToolTip="Small Window">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource MetaIcon}">
+                                                                <Setter Property="Margin" Value="0"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                        <Setter Property="Margin" Value="5,0,0,0"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsSmallWindow}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </StackPanel>
+                                            </StackPanel>
                                         </Viewbox>
                                         <Button x:Name="BtnDeleteItem" Grid.Column="4"
                                                 Tag="{Binding Name}" Style="{StaticResource HoverRowDeleteBtn}"

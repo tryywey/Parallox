@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -9,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Xml.Linq;
 using Parallox;
+using Rectangle = System.Drawing.Rectangle;
 
 internal static class Program
 {
@@ -16,6 +18,16 @@ internal static class Program
     {
         if (!valid) throw new InvalidOperationException(test);
         Console.WriteLine("PASS " + test);
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var nested in Descendants(child)) yield return nested;
+        }
     }
 
     [STAThread]
@@ -45,8 +57,65 @@ internal static class Program
             var row = new AccountItem { Name = "Example", FpsLimit = 20, GraphicsLevel = 1, IsMuted = true };
             settings.Options.Accounts.Add(row);
             settings.Save();
-            Check(new SettingsManager(dir, dir, dir).Options.Accounts.Single().SubLabel ==
-                "20 FPS \u00b7 Gfx 1 \u00b7 Muted", "Account configuration round-trip");
+            var reloadedRow = new SettingsManager(dir, dir, dir).Options.Accounts.Single();
+            Check(reloadedRow.SubLabel == "20 FPS \u00b7 Gfx 1" && reloadedRow.IsMuted && !reloadedRow.IsSmallWindow,
+                "Account configuration round-trip");
+            var mainRow = new AccountItem { Name = "Orbit", IsMain = true, FpsLimit = 30, GraphicsLevel = 5 };
+            Check(mainRow.SubLabel == "30 FPS \u00b7 Gfx 5" && !mainRow.SubLabel.Contains("Main") &&
+                mainRow.HasMainSeparator && mainRow.HasMetaText, "Main label split from metadata");
+            var mainOnly = new AccountItem { Name = "Orbit" };
+            mainOnly.IsMain = true;
+            Check(mainOnly.SubLabel == "" && !mainOnly.HasSubLabel && !mainOnly.HasMainSeparator &&
+                mainOnly.HasMetaText && mainOnly.HasRowMeta, "Main-only row metadata");
+
+            string legacyDir = Path.Combine(dir, "Legacy");
+            Directory.CreateDirectory(legacyDir);
+            File.WriteAllText(Path.Combine(legacyDir, "config.json"),
+                "{\"Accounts\":[{\"Name\":\"Legacy\",\"IsMuted\":true,\"FpsLimit\":30,\"GraphicsLevel\":2}]}");
+            var legacyAccount = new SettingsManager(legacyDir, legacyDir, legacyDir).Options.Accounts.Single();
+            Check(!legacyAccount.IsSmallWindow && legacyAccount.IsMuted &&
+                legacyAccount.SubLabel == "30 FPS \u00b7 Gfx 2", "Legacy profile defaults Small Window off");
+
+            row.IsSmallWindow = true;
+            row.IsMuted = true;
+            settings.Save();
+            var smallRow = new SettingsManager(dir, dir, dir).Options.Accounts.Single();
+            Check(smallRow.IsSmallWindow && smallRow.IsMuted &&
+                smallRow.SubLabel == "20 FPS \u00b7 Gfx 1" &&
+                !smallRow.SubLabel.Contains("Muted") && !smallRow.SubLabel.Contains("Small") &&
+                smallRow.RowToolTip.Contains("Small Window"), "Small Window round-trip with icon-only metadata");
+
+            var work = new Rectangle(0, 0, 1920, 1040);
+            var slots = SmallWindowLayout.StackSlots(work, 4, 1.0);
+            bool disjoint = true;
+            for (int i = 0; i < slots.Length; i++)
+                for (int j = i + 1; j < slots.Length; j++)
+                    if (slots[i].IntersectsWith(slots[j])) disjoint = false;
+            Check(slots.Length == 4 && slots.All(s => s.Width == 400 && s.Height == 300) &&
+                slots[0].X == 1920 - 10 - 400 && slots[0].Y == 10 &&
+                slots[1].X == slots[0].X && slots[1].Y == slots[0].Bottom + 10 &&
+                slots[2].X == slots[0].X && slots[2].Y == slots[1].Bottom + 10 &&
+                slots[3].X == slots[0].X - 400 - 10 && slots[3].Y == 10 &&
+                disjoint && slots.All(work.Contains), "Small Window right-edge stacking wraps inward");
+
+            var scaled = SmallWindowLayout.StackSlots(new Rectangle(0, 0, 3840, 2080), 2, 1.5);
+            Check(scaled.Length == 2 && scaled[0].Width == 600 && scaled[0].Height == 450 &&
+                scaled[1].Y == scaled[0].Bottom + 15 && scaled[0].Right == 3840 - 15,
+                "Small Window slots scale with DPI");
+            var clamped = SmallWindowLayout.CompactSize(new Rectangle(0, 0, 500, 400), 2.0);
+            Check(clamped.Width == 500 && clamped.Height == 400, "Small Window size clamps to work area");
+
+            int[] playerIds = { 10, 20, 30, 40 };
+            int[] layoutIds = SmallWindowLayout.LayoutTargets(playerIds, id => id is 20 or 40, id => id == 30);
+            Check(layoutIds.SequenceEqual(new[] { 30, 10 }), "Small Window profiles excluded from window layouts");
+            Check(SmallWindowLayout.ShouldReapply(800, 600, TimeSpan.FromSeconds(2)) &&
+                !SmallWindowLayout.ShouldReapply(400, 300, TimeSpan.FromSeconds(2)) &&
+                !SmallWindowLayout.ShouldReapply(800, 600, TimeSpan.FromSeconds(9)),
+                "Small Window launch grace re-applies snapped windows");
+            var restored = SmallWindowLayout.RestoreRect(default, work);
+            Check(restored.Width == 1024 && restored.Height == 720 &&
+                restored.X == (1920 - 1024) / 2 && restored.Y == (1040 - 720) / 2,
+                "Small Window restore fallback");
             string xml = Path.Combine(dir, "GlobalBasicSettings_13.xml");
             string flags = Path.Combine(dir, "ClientSettings", "ClientAppSettings.json");
             string player = Path.Combine(dir, "RobloxPlayerBeta.exe");
@@ -67,6 +136,57 @@ internal static class Program
             var json = JsonNode.Parse(File.ReadAllText(flags));
             Check(json["DFIntTaskSchedulerTargetFps"] == null && json["other"].GetValue<bool>() &&
                 XDocument.Load(xml).Descendants("int").Single().Value == "60", "Reset defaults");
+
+            // Empty Place ID (Home) launches use the same profile override path and defer defaults restore.
+            string fishstrap = Path.Combine(dir, "Fishstrap");
+            string mods = Path.Combine(fishstrap, "Modifications", "ClientSettings");
+            string versionDir = Path.Combine(fishstrap, "Versions", "version-check");
+            string standardDir = Path.Combine(dir, "Roblox", "Versions", "version-standard");
+            Directory.CreateDirectory(mods);
+            Directory.CreateDirectory(Path.Combine(versionDir, "ClientSettings"));
+            Directory.CreateDirectory(Path.Combine(standardDir, "ClientSettings"));
+            string versionExe = Path.Combine(versionDir, "RobloxPlayerBeta.exe");
+            string standardExe = Path.Combine(standardDir, "RobloxPlayerBeta.exe");
+            File.WriteAllText(versionExe, "");
+            File.WriteAllText(standardExe, "");
+            File.WriteAllText(Path.Combine(fishstrap, "RobloxState.json"),
+                "{\"Player\":{\"VersionGuid\":\"version-check\"}}");
+            string modFlags = Path.Combine(mods, "ClientAppSettings.json");
+            string versionFlags = Path.Combine(versionDir, "ClientSettings", "ClientAppSettings.json");
+            string standardFlags = Path.Combine(standardDir, "ClientSettings", "ClientAppSettings.json");
+            foreach (string file in new[] { modFlags, versionFlags, standardFlags })
+            {
+                File.WriteAllText(file, "{\"other\":true}");
+                File.SetAttributes(file, FileAttributes.ReadOnly);
+            }
+            Check(SettingsManager.ActiveVersionExe(dir, "Fishstrap") == versionExe,
+                "Bootstrapper active version resolution");
+            var home = new AccountItem { Name = "HomeProfile", FpsLimit = 15, GraphicsLevel = 1 };
+            LaunchService.ApplyProfileSettings(settings, standardExe, home);
+            var homeDoc = XDocument.Load(xml);
+            string HomeGet(string name) => homeDoc.Descendants().Single(x => (string)x.Attribute("name") == name).Value;
+            int? Flag(string file) => JsonNode.Parse(File.ReadAllText(file))?["DFIntTaskSchedulerTargetFps"]?.GetValue<int>();
+            Check(HomeGet("FramerateCap") == "15" && HomeGet("SavedQualityLevel") == "1",
+                "Empty Place ID profile FPS and graphics");
+            Check(Flag(modFlags) == 15 && Flag(versionFlags) == 15 && Flag(standardFlags) == 15 &&
+                JsonNode.Parse(File.ReadAllText(modFlags))["other"].GetValue<bool>(),
+                "Empty Place ID fast flags synced across bootstrapper and version folders");
+
+            var guard = new LaunchSettingsGuard();
+            guard.Applied(home);
+            guard.HomeLaunched(4242, home);
+            Check(ReferenceEquals(guard.PendingAccount(id => id == 4242), home) && guard.HasPendingHome,
+                "Blank Home launch defers defaults restore while Home is open");
+            Check(!guard.ShouldRestore(busy: true) && guard.ShouldRestore(busy: false),
+                "Deferred restore does not interrupt an in-progress launch queue");
+            Check(guard.PendingAccount(id => false) == null,
+                "Blank Home launch releases settings after Home closes");
+
+            LaunchService.ApplyProfileSettings(settings, standardExe, null);
+            Check(Flag(modFlags) == null && Flag(versionFlags) == null && Flag(standardFlags) == null &&
+                JsonNode.Parse(File.ReadAllText(modFlags))["other"].GetValue<bool>() &&
+                XDocument.Load(xml).Descendants("token").Single(x => (string)x.Attribute("name") == "SavedQualityLevel").Value == "0",
+                "Reset clears bootstrapper fast flags");
             for (int i = 0; i < 210; i++) settings.Log("test");
             Check(File.ReadLines(Path.Combine(dir, "debug.log")).Count() <= 200, "Log rotation");
 
@@ -122,14 +242,29 @@ internal static class Program
         xaml.Root.Attribute("Icon").Remove();
         var window = (Window)XamlReader.Parse(xaml.ToString());
         var list = (ListBox)window.FindName("AccountList");
-        Check(list.ContextMenu.Items.OfType<MenuItem>().Any(x => x.Name == "CtxGraphics"), "WPF menus");
+        Check(list.ContextMenu.Items.OfType<MenuItem>().Any(x => x.Name == "CtxGraphics") &&
+            list.ContextMenu.Items.OfType<MenuItem>().Any(x => x.Name == "CtxSmallWindow" &&
+                x.IsCheckable && (string)x.Header == "Small Window"), "WPF menus");
+        var flatButtons = new[] { "BtnOptions", "BtnAll", "BtnSaveAcc", "BtnNewLogin", "BtnSaveServer", "BtnSavedServers" }
+            .Select(n => (Button)window.FindName(n)).ToArray();
+        Check(flatButtons.All(b => b.FocusVisualStyle == null), "Flat buttons hide focus rectangle");
+        var countBox = (TextBox)window.FindName("TxtCount");
+        countBox.IsEnabled = false;
+        countBox.ApplyTemplate();
+        var countBoxBorder = (Border)countBox.Template.FindName("bd", countBox);
+        Check(((SolidColorBrush)countBoxBorder.Background).Color == (Color)ColorConverter.ConvertFromString("#202020") &&
+            ((SolidColorBrush)countBoxBorder.BorderBrush).Color == (Color)ColorConverter.ConvertFromString("#2A2A2A") &&
+            ((SolidColorBrush)countBox.Foreground).Color == (Color)ColorConverter.ConvertFromString("#555555"),
+            "Disabled count input matches disabled buttons");
+        countBox.IsEnabled = true;
         list.ItemsSource = new[] {
             new AccountItem { Name="Orbit", IsMain=true, FpsLimit=60, GraphicsLevel=8, IsRunning=true },
-            new AccountItem { Name="Juniper", FpsLimit=20, GraphicsLevel=1, IsMuted=true },
+            new AccountItem { Name="Juniper", FpsLimit=20, GraphicsLevel=1, IsMuted=true, IsSmallWindow=true },
             new AccountItem { Name="Lumen", GraphicsLevel=0 },
-            new AccountItem { Name="Echo" }
+            new AccountItem { Name="Echo" },
+            new AccountItem { Name="NebulaNavigator_2027", FpsLimit=144, GraphicsLevel=10, IsMuted=true, IsSmallWindow=true }
         };
-        ((TextBlock)window.FindName("AccountsCount")).Text = "4";
+        ((TextBlock)window.FindName("AccountsCount")).Text = "5";
         ((TextBlock)window.FindName("ActiveText")).Text = "1 active";
         ((TextBlock)window.FindName("EmptyHint")).Visibility = Visibility.Collapsed;
         ((Button)window.FindName("BtnLaunchSelected")).Content = "Launch (2 Accounts)";
@@ -141,6 +276,16 @@ internal static class Program
         visual.Arrange(new Rect(0, 0, 560, visual.DesiredSize.Height));
         visual.UpdateLayout();
         Check(visual.ActualHeight > 200 && list.ActualWidth > 200, "WPF layout");
+        var icons = Descendants(list).OfType<System.Windows.Shapes.Path>()
+            .Where(p => p.ToolTip is "Muted" or "Small Window").ToArray();
+        Check(icons.Count(p => (string)p.ToolTip == "Muted" && p.Visibility == Visibility.Visible) == 2 &&
+            icons.Count(p => (string)p.ToolTip == "Small Window" && p.Visibility == Visibility.Visible) == 2,
+            "Profile metadata vector icons");
+        var longNameBlock = Descendants(list).OfType<TextBlock>().Single(t => t.Text == "NebulaNavigator_2027");
+        var rowGrid = (Grid)VisualTreeHelper.GetParent(longNameBlock);
+        Check(Grid.GetColumn(longNameBlock) == 2 && rowGrid.ColumnDefinitions[2].Width.IsStar &&
+            longNameBlock.TextTrimming == TextTrimming.CharacterEllipsis && longNameBlock.Margin.Right >= 8,
+            "Long profile names truncate in a star column");
         if (args.Length == 1)
         {
             var canvas = new DrawingVisual();

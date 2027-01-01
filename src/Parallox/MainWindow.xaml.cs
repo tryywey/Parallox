@@ -128,6 +128,7 @@ public partial class MainWindow : Window
         try
         {
             int count = instances.Tick(++second);
+            launcher.Tick();
             ActiveText.Text = $"{count} active";
             ActiveDot.Fill = count > 0 ? Mint : Brushes.DimGray;
             BtnKillAll.IsEnabled = count > 0 || launcher.Busy;
@@ -154,6 +155,7 @@ public partial class MainWindow : Window
         BtnLaunchSelected.IsEnabled = launcher.Busy || join || count > 0;
         BtnLaunchSelected.Style = (Style)FindResource(launcher.Busy ? "StopBtn" : "AccentBtn");
         BtnQuickOpen.IsEnabled = BtnSaveAcc.IsEnabled = BtnNewLogin.IsEnabled = !launcher.Busy;
+        TxtCount.IsEnabled = !launcher.Busy;
         SvvHint.Visibility = join ? Visibility.Collapsed : Visibility.Visible;
         BtnClearSvv.Visibility = BtnSaveServer.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -227,7 +229,7 @@ public partial class MainWindow : Window
             return;
         }
         Save();
-        launcher.ResetDefaults();
+        launcher.RestoreDefaults();
         tray?.Dispose();
         instances.Dispose();
         base.OnClosing(e);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
 using System.Linq;
 using System.Threading;
 
@@ -16,6 +17,8 @@ internal sealed class MultiInstanceManager : IDisposable
     private readonly List<Mutex> held = [];
     private readonly Dictionary<int, Request> active = [];
     private readonly HashSet<int> synced = [];
+    private readonly Dictionary<int, DateTime> smallSince = [];
+    private readonly Dictionary<int, Rectangle> normalRects = [];
     private readonly Dictionary<Guid, Queue<DateTime>> crashes = [];
     internal event Action<Request> Restart;
     internal IReadOnlyDictionary<int, Request> Active => active;
@@ -68,9 +71,121 @@ internal sealed class MultiInstanceManager : IDisposable
         active[id] = request;
         request.Account.IsRunning = true;
         synced.Remove(id);
+        if (request.Account.IsSmallWindow)
+        {
+            smallSince[id] = DateTime.UtcNow;
+            StackSmallWindows();
+        }
     }
 
     internal void RefreshMute() => synced.Clear();
+
+    internal void SetSmallWindow(IEnumerable<AccountItem> accounts, bool enabled)
+    {
+        var targets = accounts.Where(a => a != null).Distinct().ToArray();
+        if (targets.Length == 0) return;
+        var targetSet = targets.ToHashSet();
+        var changing = active
+            .Where(x => targetSet.Contains(x.Value.Account) && x.Value.Account.IsSmallWindow != enabled)
+            .Select(x => x.Key)
+            .ToArray();
+        if (enabled)
+        {
+            foreach (int id in changing)
+            {
+                normalRects.Remove(id);
+                CaptureNormalRect(id);
+            }
+        }
+        foreach (var account in targets) account.IsSmallWindow = enabled;
+        foreach (int id in changing)
+        {
+            if (enabled) smallSince[id] = DateTime.UtcNow;
+            else
+            {
+                smallSince.Remove(id);
+                RestoreNormal(id);
+            }
+        }
+        StackSmallWindows();
+    }
+
+    private void CaptureNormalRect(int id)
+    {
+        using var p = Player(id);
+        if (p == null) return;
+        IntPtr hwnd = p.MainWindowHandle;
+        if (hwnd == IntPtr.Zero || NativeWin32.IsIconic(hwnd) || NativeWin32.IsZoomed(hwnd)) return;
+        if (!NativeWin32.GetWindowRect(hwnd, out var r)) return;
+        int width = r.Right - r.Left, height = r.Bottom - r.Top;
+        if (width > 0 && height > 0) normalRects[id] = new Rectangle(r.Left, r.Top, width, height);
+    }
+
+    private void RestoreNormal(int id)
+    {
+        normalRects.TryGetValue(id, out var saved);
+        normalRects.Remove(id);
+        using var p = Player(id);
+        if (p == null || p.MainWindowHandle == IntPtr.Zero) return;
+        var area = SmallWindowLayout.PrimaryWorkArea();
+        PlaceWindow(p.MainWindowHandle, SmallWindowLayout.RestoreRect(saved, area));
+    }
+
+    private KeyValuePair<int, Request>[] OrderedSmallActive()
+    {
+        var accounts = settings.Options.Accounts;
+        return active
+            .Where(x => x.Value.Account?.IsSmallWindow == true)
+            .OrderBy(x =>
+            {
+                int index = accounts.IndexOf(x.Value.Account);
+                return index < 0 ? int.MaxValue : index;
+            })
+            .ThenBy(x => x.Key)
+            .ToArray();
+    }
+
+    private void StackSmallWindows()
+    {
+        var ordered = OrderedSmallActive();
+        if (ordered.Length == 0) return;
+        var slots = SmallWindowLayout.StackSlots(
+            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            using var p = Player(ordered[i].Key);
+            if (p != null && p.MainWindowHandle != IntPtr.Zero) PlaceWindow(p.MainWindowHandle, slots[i]);
+        }
+    }
+
+    private void EnforceSmallWindow(int id, IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !smallSince.TryGetValue(id, out var since)) return;
+        TimeSpan elapsed = DateTime.UtcNow - since;
+        if (elapsed >= SmallWindowLayout.LaunchGrace)
+        {
+            smallSince.Remove(id);
+            return;
+        }
+        if (!NativeWin32.GetWindowRect(hwnd, out var r)) return;
+        int width = r.Right - r.Left, height = r.Bottom - r.Top;
+        if (!SmallWindowLayout.ShouldReapply(width, height, elapsed)) return;
+        var ordered = OrderedSmallActive();
+        int index = Array.FindIndex(ordered, x => x.Key == id);
+        if (index < 0) return;
+        var slots = SmallWindowLayout.StackSlots(
+            SmallWindowLayout.PrimaryWorkArea(), ordered.Length, SmallWindowLayout.PrimaryDpiScale());
+        var slot = slots[index];
+        if (r.Left == slot.X && r.Top == slot.Y && width == slot.Width && height == slot.Height) return;
+        PlaceWindow(hwnd, slot);
+    }
+
+    private static void PlaceWindow(IntPtr hwnd, Rectangle rect)
+    {
+        if (NativeWin32.IsIconic(hwnd) || NativeWin32.IsZoomed(hwnd)) NativeWin32.ShowWindow(hwnd, 9);
+        NativeWin32.SetWindowPos(hwnd, IntPtr.Zero, rect.X, rect.Y, rect.Width, rect.Height,
+            NativeWin32.SWP_NOSENDCHANGING | NativeWin32.SWP_NOZORDER | NativeWin32.SWP_NOACTIVATE);
+    }
 
     internal int Tick(int second)
     {
@@ -82,6 +197,8 @@ internal sealed class MultiInstanceManager : IDisposable
             {
                 active.Remove(id);
                 synced.Remove(id);
+                smallSince.Remove(id);
+                normalRects.Remove(id);
                 account.IsRunning = false;
                 if (settings.Options.AutoRelaunch)
                 {
@@ -97,14 +214,16 @@ internal sealed class MultiInstanceManager : IDisposable
             if (p == null) continue;
             try
             {
+                IntPtr hwnd = p.MainWindowHandle;
                 string title = "Roblox - " + account.Name;
-                if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != title)
-                    NativeWin32.SetWindowText(p.MainWindowHandle, title);
+                if (hwnd != IntPtr.Zero && p.MainWindowTitle != title)
+                    NativeWin32.SetWindowText(hwnd, title);
                 if (!synced.Contains(id) || (account.IsMuted && second % 5 == 0))
                 {
                     if (AudioHelper.SetProcessMute(id, account.IsMuted)) synced.Add(id);
                     else synced.Remove(id);
                 }
+                if (account.IsSmallWindow) EnforceSmallWindow(id, hwnd);
             }
             catch (InvalidOperationException) { }
         }
@@ -139,6 +258,8 @@ internal sealed class MultiInstanceManager : IDisposable
         p?.Kill();
         if (active.Remove(id, out var request)) request.Account.IsRunning = false;
         synced.Remove(id);
+        smallSince.Remove(id);
+        normalRects.Remove(id);
     }
 
     public void Dispose()
