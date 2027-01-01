@@ -82,6 +82,13 @@ internal sealed class MultiInstanceManager : IDisposable
 
     internal void RefreshMute() => synced.Clear();
 
+    internal void ReapplySmallWindows() => StackSmallWindows();
+
+    private (int Width, int Height) SmallWindowLogicalSize() =>
+        settings.Options.TinySmallWindow
+            ? (SmallWindowLayout.TinyLogicalWidth, SmallWindowLayout.TinyLogicalHeight)
+            : (SmallWindowLayout.LogicalWidth, SmallWindowLayout.LogicalHeight);
+
     internal void SetSmallWindow(IEnumerable<AccountItem> accounts, bool enabled)
     {
         var targets = accounts.Where(a => a != null).Distinct().ToArray();
@@ -155,7 +162,8 @@ internal sealed class MultiInstanceManager : IDisposable
         var ordered = OrderedSmallActive();
         if (ordered.Length == 0) return;
         var monitor = CurrentMonitor();
-        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale);
+        var (logicalWidth, logicalHeight) = SmallWindowLogicalSize();
+        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale, logicalWidth, logicalHeight);
         for (int i = 0; i < ordered.Length; i++)
         {
             using var p = Player(ordered[i].Key);
@@ -179,7 +187,8 @@ internal sealed class MultiInstanceManager : IDisposable
         int index = Array.FindIndex(ordered, x => x.Key == id);
         if (index < 0) return;
         var monitor = CurrentMonitor();
-        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale);
+        var (logicalWidth, logicalHeight) = SmallWindowLogicalSize();
+        var slots = SmallWindowLayout.StackSlots(monitor.Area, ordered.Length, monitor.DpiScale, logicalWidth, logicalHeight);
         var slot = slots[index];
         if (r.Left == slot.X && r.Top == slot.Y && width == slot.Width && height == slot.Height) return;
         PlaceWindow(hwnd, slot);

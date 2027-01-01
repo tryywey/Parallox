@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         settings = new SettingsManager();
+        if (Pref.WindowHeight >= MinHeight)
+            Height = Math.Clamp(Pref.WindowHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
         profiles = new ProfileStore(settings);
         instances = new MultiInstanceManager(settings);
         instances.MonitorProvider = () =>
@@ -221,6 +223,8 @@ public partial class MainWindow : Window
 
     private void Save()
     {
+        if (WindowState == WindowState.Normal && ActualHeight >= MinHeight)
+            Pref.WindowHeight = Math.Round(ActualHeight);
         Pref.LastSelected = Selected.Select(a => a.Name).ToArray();
         Guard(settings.Save);
     }
@@ -247,6 +251,9 @@ public partial class MainWindow : Window
         };
         tray.DoubleClick += (_, _) => RestoreWindow();
         tray.ContextMenuStrip.Items.Add("Show Parallox", null, (_, _) => RestoreWindow());
+        tray.ContextMenuStrip.Items.Add("Arrange windows (Grid)", null, (_, _) => ArrangePlayers("Grid"));
+        tray.ContextMenuStrip.Items.Add("Minimize alts (keep Main)", null, (_, _) => ArrangePlayers("MinimizeAlts"));
+        tray.ContextMenuStrip.Items.Add("Minimize all players", null, (_, _) => ArrangePlayers("Minimize"));
         tray.ContextMenuStrip.Items.Add("Close all players", null, (_, _) => CloseAll());
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => Close());
     }

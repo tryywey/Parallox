@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,7 +18,11 @@ public partial class MainWindow
         AccountList.PreviewMouseRightButtonDown += (_, e) =>
         {
             var row = ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) as ListBoxItem;
-            if (row is { IsSelected: false }) AccountList.SelectedItem = row.DataContext;
+            if (row is { IsSelected: false })
+            {
+                AccountList.UnselectAll();
+                row.IsSelected = true;
+            }
         };
         AccountList.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, e) =>
         {
@@ -29,6 +34,31 @@ public partial class MainWindow
             if (ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) is not ListBoxItem) return;
             if (One?.IsRunning == true) FocusPlayer(One);
             else if (!launcher.Busy) LaunchSelected();
+        };
+        AccountList.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Up && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                if (Selected.Length == 1) MoveAccount(Selected[0], -1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                if (Selected.Length == 1) MoveAccount(Selected[0], +1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F2)
+            {
+                if (Selected.Length == 1) { RenameAccount(Selected[0]); e.Handled = true; }
+            }
+            else if (e.Key == Key.Delete)
+            {
+                if (Selected.Length == 1) { Remove(Selected[0]); e.Handled = true; }
+            }
+            else if (e.Key == Key.Enter)
+            {
+                if (Selected.Length > 0 && !launcher.Busy) { LaunchSelected(); e.Handled = true; }
+            }
         };
         AccountContextMenu.Opened += (_, _) =>
         {
@@ -43,6 +73,13 @@ public partial class MainWindow
             CtxSetMain.IsEnabled = CtxNote.IsEnabled = CtxRename.IsEnabled = selected.Length == 1;
             CtxDelete.IsEnabled = selected.Length == 1 && !running && !launcher.Busy;
             CtxSetMain.Header = One?.IsMain == true ? "Unset Main" : "Set as Main";
+            int idx = selected.Length == 1 ? Pref.Accounts.IndexOf(selected[0]) : -1;
+            CtxMoveUp.IsEnabled = idx > 0;
+            CtxMoveDown.IsEnabled = idx >= 0 && idx < Pref.Accounts.Count - 1;
+            CtxUpdateSession.IsEnabled = selected.Length == 1 && !running && !launcher.Busy;
+            bool hasTarget = !string.IsNullOrWhiteSpace(TxtSvv.Text);
+            CtxRejoinTarget.Visibility = running && hasTarget ? Visibility.Visible : Visibility.Collapsed;
+            CtxRejoinTarget.IsEnabled = !launcher.Busy;
             CtxMute.IsEnabled = CtxSmallWindow.IsEnabled = CtxFps.IsEnabled = CtxGraphics.IsEnabled = any;
             CtxMute.IsChecked = any && selected.All(a => a.IsMuted);
             CtxSmallWindow.IsChecked = any && selected.All(a => a.IsSmallWindow);
@@ -94,6 +131,20 @@ public partial class MainWindow
             }
             catch (Exception ex) { Status("Relaunch failed: " + ex.GetType().Name, true); }
         };
+        CtxRejoinTarget.Click += async (_, _) =>
+        {
+            try
+            {
+                if (!TryTarget(out var target) || target == null) return;
+                int count = Selected.Count(a => a.IsRunning);
+                if (count == 0 || !launcher.CanLaunch(count)) return;
+                var closed = CloseSelected(true);
+                await Task.Delay(1600);
+                if (!exiting)
+                    await launcher.Enqueue(closed.Where(r => Pref.Accounts.Contains(r.Account)).Select(r => new Request(r.Account, target)));
+            }
+            catch (Exception ex) { Status("Rejoin failed: " + ex.GetType().Name, true); }
+        };
         CtxMute.Click += (_, _) =>
         {
             foreach (var item in Selected) item.IsMuted = CtxMute.IsChecked;
@@ -114,23 +165,62 @@ public partial class MainWindow
             foreach (var a in Pref.Accounts) a.IsMain = enable && a == target;
             Save();
         };
+        CtxUpdateSession.Click += (_, _) =>
+        {
+            var item = One;
+            if (item == null) return;
+            if (!Confirm("Update saved session", $"Replace the saved Roblox login for {item.Name} with the currently logged-in session?")) return;
+            Guard(() =>
+            {
+                profiles.Save(item);
+                RefreshPreservingSelection();
+                Status("Session updated.");
+                Save();
+            });
+        };
         CtxNote.Click += (_, _) =>
         {
             var item = One;
             var note = Prompt("Account note", "Leave blank to remove the note.", item.Note);
             if (note != null) { item.Note = note; Save(); }
         };
-        CtxRename.Click += (_, _) =>
-        {
-            var item = One;
-            var name = Prompt("Rename account", "Choose a unique profile name.", item.Name);
-            if (string.IsNullOrWhiteSpace(name)) return;
-            if (Pref.Accounts.Any(a => a != item && name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)))
-            { Status("That name is already in use.", true); return; }
-            item.Name = name;
-            Save();
-        };
+        CtxMoveUp.Click += (_, _) => MoveAccount(One, -1);
+        CtxMoveDown.Click += (_, _) => MoveAccount(One, +1);
+        CtxRename.Click += (_, _) => RenameAccount(One);
         CtxDelete.Click += (_, _) => Remove(One);
+    }
+
+    private void RenameAccount(AccountItem item)
+    {
+        if (item == null) return;
+        var name = Prompt("Rename account", "Choose a unique profile name.", item.Name);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (Pref.Accounts.Any(a => a != item && name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)))
+        { Status("That name is already in use.", true); return; }
+        item.Name = name;
+        Save();
+    }
+
+    private void RefreshPreservingSelection()
+    {
+        var sel = Selected;
+        Refresh();
+        foreach (var item in sel)
+            if (Pref.Accounts.Contains(item)) AccountList.SelectedItems.Add(item);
+    }
+
+    private void MoveAccount(AccountItem item, int delta)
+    {
+        if (item == null) return;
+        int index = Pref.Accounts.IndexOf(item);
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= Pref.Accounts.Count) return;
+        Pref.Accounts.RemoveAt(index);
+        Pref.Accounts.Insert(target, item);
+        RefreshPreservingSelection();
+        AccountList.ScrollIntoView(item);
+        if (item.IsSmallWindow && item.IsRunning) instances.ReapplySmallWindows();
+        Save();
     }
 
     private void SaveAccount()
@@ -205,13 +295,15 @@ public partial class MainWindow
         bool IsSmall(int id) => instances.Active.TryGetValue(id, out var r) && r.Account.IsSmallWindow;
         var ids = mode == "Minimize"
             ? allIds.OrderByDescending(IsMain).ToArray()
-            : SmallWindowLayout.LayoutTargets(allIds, IsSmall, IsMain);
+            : mode == "MinimizeAlts"
+                ? allIds.Where(id => !IsMain(id)).ToArray()
+                : SmallWindowLayout.LayoutTargets(allIds, IsSmall, IsMain);
         for (int i = 0; i < ids.Length; i++)
         {
             using var player = MultiInstanceManager.Player(ids[i]);
             if (player == null || player.MainWindowHandle == IntPtr.Zero) continue;
             var hwnd = player.MainWindowHandle;
-            if (mode == "Minimize") { NativeWin32.ShowWindow(hwnd, 6); continue; }
+            if (mode is "Minimize" or "MinimizeAlts") { NativeWin32.ShowWindow(hwnd, 6); continue; }
             int cols = mode == "Side" ? ids.Length : (int)Math.Ceiling(Math.Sqrt(ids.Length));
             int rows = (ids.Length + cols - 1) / cols;
             int w = area.Width / cols, h = area.Height / rows;
@@ -227,6 +319,75 @@ public partial class MainWindow
             NativeWin32.ShowWindow(hwnd, 9);
             NativeWin32.MoveWindow(hwnd, area.Left + x, area.Top + y, w, h, true);
         }
+    }
+
+    internal static System.Drawing.Rectangle ClampRectToScreens(SavedWindowRect rect, IEnumerable<System.Drawing.Rectangle> workAreas)
+    {
+        var areas = workAreas.Where(a => a.Width > 0 && a.Height > 0).ToArray();
+        if (areas.Length == 0)
+            return new System.Drawing.Rectangle(rect.X, rect.Y, Math.Max(200, rect.Width), Math.Max(150, rect.Height));
+        var candidate = new System.Drawing.Rectangle(rect.X, rect.Y, Math.Max(1, rect.Width), Math.Max(1, rect.Height));
+        var area = areas[0];
+        long best = 0;
+        foreach (var a in areas)
+        {
+            var overlap = System.Drawing.Rectangle.Intersect(a, candidate);
+            long shared = (long)overlap.Width * overlap.Height;
+            if (shared > best)
+            {
+                best = shared;
+                area = a;
+            }
+        }
+        int w = Math.Clamp(rect.Width, Math.Min(200, area.Width), area.Width);
+        int h = Math.Clamp(rect.Height, Math.Min(150, area.Height), area.Height);
+        int x = Math.Clamp(rect.X, area.Left, area.Right - w);
+        int y = Math.Clamp(rect.Y, area.Top, area.Bottom - h);
+        return new System.Drawing.Rectangle(x, y, w, h);
+    }
+
+    private void SaveCurrentLayout()
+    {
+        int saved = 0;
+        foreach (var (pid, req) in instances.Active)
+        {
+            using var player = MultiInstanceManager.Player(pid);
+            if (player == null || player.MainWindowHandle == IntPtr.Zero ||
+                NativeWin32.IsIconic(player.MainWindowHandle) ||
+                !NativeWin32.GetWindowRect(player.MainWindowHandle, out var r)) continue;
+            int w = r.Right - r.Left;
+            int h = r.Bottom - r.Top;
+            if (w > 0 && h > 0)
+            {
+                Pref.SavedLayout[req.Account.Id] = new SavedWindowRect(r.Left, r.Top, w, h);
+                saved++;
+            }
+        }
+        if (saved == 0)
+        {
+            Status("No visible managed windows to save.", true);
+            return;
+        }
+        Save();
+        Status($"Saved layout for {saved} window(s).");
+    }
+
+    private void RestoreSavedLayout()
+    {
+        var workAreas = System.Windows.Forms.Screen.AllScreens.Select(s => s.WorkingArea).ToArray();
+        int restored = 0;
+        foreach (var (pid, req) in instances.Active)
+        {
+            if (!Pref.SavedLayout.TryGetValue(req.Account.Id, out var saved)) continue;
+            using var player = MultiInstanceManager.Player(pid);
+            if (player == null || player.MainWindowHandle == IntPtr.Zero) continue;
+            var rect = ClampRectToScreens(saved, workAreas);
+            if (NativeWin32.IsIconic(player.MainWindowHandle) || NativeWin32.IsZoomed(player.MainWindowHandle))
+                NativeWin32.ShowWindow(player.MainWindowHandle, 9);
+            NativeWin32.MoveWindow(player.MainWindowHandle, rect.X, rect.Y, rect.Width, rect.Height, true);
+            restored++;
+        }
+        Status(restored > 0 ? $"Restored layout for {restored} window(s)." : "No running windows match the saved layout.");
     }
 
     private System.Drawing.Rectangle FormsArea() => System.Windows.Forms.Screen.FromHandle(

@@ -9,6 +9,8 @@ using System.Xml.Linq;
 
 namespace Parallox;
 
+public sealed record SavedWindowRect(int X, int Y, int Width, int Height);
+
 internal sealed class Preferences
 {
     public int DefaultFps { get; set; } = 60;
@@ -18,8 +20,11 @@ internal sealed class Preferences
     public bool MinimizeToTray { get; set; }
     public bool LowerCpuExtra { get; set; }
     public bool AutoRelaunch { get; set; }
+    public bool TinySmallWindow { get; set; }
+    public double WindowHeight { get; set; }
     public string[] LastSelected { get; set; } = [];
     public List<AccountItem> Accounts { get; set; } = [];
+    public Dictionary<Guid, SavedWindowRect> SavedLayout { get; set; } = [];
 }
 
 internal sealed class SettingsManager

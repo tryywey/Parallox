@@ -11,6 +11,8 @@ internal static class SmallWindowLayout
 {
     internal const int LogicalWidth = 400;
     internal const int LogicalHeight = 300;
+    internal const int TinyLogicalWidth = 280;
+    internal const int TinyLogicalHeight = 210;
     internal const int DefaultNormalWidth = 1024;
     internal const int DefaultNormalHeight = 720;
     internal const int Gap = 10;
@@ -25,20 +27,26 @@ internal static class SmallWindowLayout
     private static int ScalePixels(int logical, double dpiScale) =>
         Math.Max(1, (int)Math.Round(logical * SafeScale(dpiScale), MidpointRounding.AwayFromZero));
 
-    internal static Size CompactSize(Rectangle area, double dpiScale)
+    internal static Size CompactSize(Rectangle area, double dpiScale) =>
+        CompactSize(area, dpiScale, LogicalWidth, LogicalHeight);
+
+    internal static Size CompactSize(Rectangle area, double dpiScale, int logicalWidth, int logicalHeight)
     {
         double scale = SafeScale(dpiScale);
-        int width = (int)Math.Round(LogicalWidth * scale, MidpointRounding.AwayFromZero);
-        int height = (int)Math.Round(LogicalHeight * scale, MidpointRounding.AwayFromZero);
+        int width = (int)Math.Round(logicalWidth * scale, MidpointRounding.AwayFromZero);
+        int height = (int)Math.Round(logicalHeight * scale, MidpointRounding.AwayFromZero);
         width = Math.Clamp(width, 1, Math.Max(1, area.Width));
         height = Math.Clamp(height, 1, Math.Max(1, area.Height));
         return new Size(width, height);
     }
 
-    internal static Rectangle[] StackSlots(Rectangle area, int count, double dpiScale = 1.0)
+    internal static Rectangle[] StackSlots(Rectangle area, int count, double dpiScale = 1.0) =>
+        StackSlots(area, count, dpiScale, LogicalWidth, LogicalHeight);
+
+    internal static Rectangle[] StackSlots(Rectangle area, int count, double dpiScale, int logicalWidth, int logicalHeight)
     {
         if (count <= 0 || area.Width <= 0 || area.Height <= 0) return [];
-        var size = CompactSize(area, dpiScale);
+        var size = CompactSize(area, dpiScale, logicalWidth, logicalHeight);
         int padding = ScalePixels(EdgePadding, dpiScale);
         int gap = ScalePixels(Gap, dpiScale);
         int slotWidth = Math.Min(size.Width, area.Width);

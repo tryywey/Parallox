@@ -105,6 +105,18 @@ internal static class Program
                 "Small Window slots scale with DPI");
             var clamped = SmallWindowLayout.CompactSize(new Rectangle(0, 0, 500, 400), 2.0);
             Check(clamped.Width == 500 && clamped.Height == 400, "Small Window size clamps to work area");
+            var tinySlots = SmallWindowLayout.StackSlots(work, 3, 1.0,
+                SmallWindowLayout.TinyLogicalWidth, SmallWindowLayout.TinyLogicalHeight);
+            var defaultSlots = SmallWindowLayout.StackSlots(work, 2, 1.0);
+            Check(tinySlots.Length == 3 && tinySlots.All(s => s.Width == 280 && s.Height == 210) &&
+                defaultSlots.All(s => s.Width == 400 && s.Height == 300),
+                "Tiny Small Window preset uses 280x210 slots");
+            Rectangle[] monitors = [new Rectangle(0, 0, 1920, 1040), new Rectangle(1920, 0, 1920, 1040)];
+            var kept = MainWindow.ClampRectToScreens(new SavedWindowRect(2000, 100, 800, 600), monitors);
+            var moved = MainWindow.ClampRectToScreens(new SavedWindowRect(2500, 100, 800, 600), monitors.Take(1));
+            Check(kept == new Rectangle(2000, 100, 800, 600) &&
+                moved == new Rectangle(1120, 100, 800, 600) &&
+                monitors[0].Contains(moved), "Saved layout rect clamp");
 
             int[] playerIds = { 10, 20, 30, 40 };
             int[] layoutIds = SmallWindowLayout.LayoutTargets(playerIds, id => id is 20 or 40, id => id == 30);

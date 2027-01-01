@@ -81,7 +81,14 @@ public partial class MainWindow
         Add(layout, "Grid", () => ArrangePlayers("Grid"));
         Add(layout, "Main + alts (70/30)", () => ArrangePlayers("Main"));
         Add(layout, "Side by side", () => ArrangePlayers("Side"));
+        Add(layout, "Minimize alts (keep Main)", () => ArrangePlayers("MinimizeAlts"));
         Add(layout, "Minimize all", () => ArrangePlayers("Minimize"));
+        layout.Items.Add(new Separator());
+        Add(layout, "Save current layout", SaveCurrentLayout);
+        Add(layout, "Restore saved layout", RestoreSavedLayout).IsEnabled = Pref.SavedLayout.Count > 0;
+        var smallSize = Add(menu, $"Small window size ({(Pref.TinySmallWindow ? "Tiny" : "Compact")})");
+        Add(smallSize, "Compact (400×300)", () => { Pref.TinySmallWindow = false; instances.ReapplySmallWindows(); Save(); }, !Pref.TinySmallWindow);
+        Add(smallSize, "Tiny (280×210)", () => { Pref.TinySmallWindow = true; instances.ReapplySmallWindows(); Save(); }, Pref.TinySmallWindow);
         Add(menu, "Always on top", () => { Topmost = Pref.AlwaysOnTop = !Pref.AlwaysOnTop; Save(); }, Pref.AlwaysOnTop);
         Add(menu, "Minimize to tray", () => { tray.Visible = Pref.MinimizeToTray = !Pref.MinimizeToTray; Save(); }, Pref.MinimizeToTray);
         Add(menu, "Lower CPU priority for extra tabs", () =>
