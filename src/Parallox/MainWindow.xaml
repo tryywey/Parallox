@@ -251,7 +251,7 @@
         </Style>
 
         <Style x:Key="DangerBtn" TargetType="Button" BasedOn="{StaticResource WinBtn}">
-            <Setter Property="Foreground" Value="#C4C4C4"/>
+            <Setter Property="Foreground" Value="#DCDCDC"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -264,8 +264,8 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bg" Property="Background" Value="#332225"/>
-                                <Setter TargetName="bg" Property="BorderBrush" Value="#4B2F34"/>
-                                <Setter Property="Foreground" Value="#E49AA1"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#684047"/>
+                                <Setter Property="Foreground" Value="#E8A2A9"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="bg" Property="Background" Value="#291B1E"/>
@@ -273,7 +273,7 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="bg" Property="Background" Value="#202020"/>
                                 <Setter TargetName="bg" Property="BorderBrush" Value="#2A2A2A"/>
-                                <Setter Property="Foreground" Value="#505050"/>
+                                <Setter Property="Foreground" Value="#555555"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -283,7 +283,7 @@
 
         <Style x:Key="GhostBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#9E9E9E"/>
+            <Setter Property="Foreground" Value="#B8B8B8"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="Padding" Value="7,3"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -298,7 +298,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#2A2A2A"/>
+                                <Setter TargetName="bg" Property="Background" Value="#292929"/>
                                 <Setter Property="Foreground" Value="#F3F3F3"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
@@ -346,11 +346,55 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="BookmarkBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Path x:Name="icon" Data="M 1.3,0.7 L 11.7,0.7 L 11.7,12.3 L 6.5,9.2 L 1.3,12.3 Z"
+                                  Width="13" Height="13" Stretch="None" Fill="Transparent"
+                                  StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Stroke>
+                                    <SolidColorBrush Color="#8A8A8A"/>
+                                </Path.Stroke>
+                            </Path>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#2F2F2F"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="icon" Storyboard.TargetProperty="Stroke.(SolidColorBrush.Color)" To="#9ED4BE" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="icon" Storyboard.TargetProperty="Stroke.(SolidColorBrush.Color)" To="#8A8A8A" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="WinTextBox" TargetType="TextBox">
             <Setter Property="Background" Value="#242424"/>
             <Setter Property="Foreground" Value="#F3F3F3"/>
             <Setter Property="CaretBrush" Value="#9ED4BE"/>
-            <Setter Property="BorderBrush" Value="#343434"/>
+            <Setter Property="BorderBrush" Value="#3A3A3A"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Height" Value="32"/>
@@ -375,7 +419,7 @@
                             </Trigger>
                             <Trigger Property="IsFocused" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#1E1E1E"/>
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#3C3C3C"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#454545"/>
                                 <Setter TargetName="focusBar" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -424,7 +468,7 @@
             <Setter Property="Height" Value="12"/>
             <Setter Property="Stretch" Value="Uniform"/>
             <Setter Property="Fill" Value="Transparent"/>
-            <Setter Property="Stroke" Value="#7E7E7E"/>
+            <Setter Property="Stroke" Value="#969696"/>
             <Setter Property="StrokeThickness" Value="1.1"/>
             <Setter Property="StrokeStartLineCap" Value="Round"/>
             <Setter Property="StrokeEndLineCap" Value="Round"/>
@@ -481,26 +525,24 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Grid Margin="0,0,0,8">
+                <Grid Height="24" Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Accounts" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="AccountsCount" Text="" Foreground="#808080" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <TextBlock x:Name="AccountsCount" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold"
+                               VerticalAlignment="Center"><Run Text="Accounts"/><Run x:Name="AccountsCountRun" Text="&#160;0" Foreground="#9A9A9A" FontSize="12" FontWeight="Normal"/></TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="BtnAll" Content="All" Style="{StaticResource GhostBtn}"
-                                ToolTip="Select or clear all accounts (Ctrl+Click for multiple)"/>
+                                ToolTip="Select all accounts or clear the current selection."/>
                         <Button x:Name="BtnSaveAcc" Content="Save" Style="{StaticResource GhostBtn}" Margin="2,0,0,0"
-                                ToolTip="Save the account currently logged into Roblox"/>
+                                ToolTip="Save the currently logged-in Roblox session as a profile."/>
                         <Button x:Name="BtnNewLogin" Content="New" Style="{StaticResource GhostBtn}" Margin="2,0,0,0"
-                                ToolTip="Open a fresh login window to add another account"/>
+                                ToolTip="Clear the active Roblox session to sign in to another account."/>
                     </StackPanel>
                 </Grid>
 
-                <Border Grid.Row="1" Background="#222222" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4" Padding="4" Height="226">
+                <Border Grid.Row="1" Background="#222222" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="4" Height="226">
                     <Grid>
                         <ListBox x:Name="AccountList"
                                  Background="Transparent" BorderThickness="0"
@@ -551,7 +593,6 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -559,25 +600,30 @@
                                         <CheckBox Grid.Column="0" Style="{StaticResource WinCheckBox}"
                                                   IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}"
                                                   Margin="2,0,8,0"/>
-                                        <Ellipse Grid.Column="1" Width="6" Height="6" Fill="#9ED4BE"
-                                                 VerticalAlignment="Center" Margin="0,0,7,0">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <TextBlock Grid.Column="2" Text="{Binding Name}"
-                                                   Foreground="#EAEAEA" FontSize="12.5"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                                   Margin="0,0,8,0"/>
-                                        <Viewbox Grid.Column="3" Margin="0,0,4,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Grid Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                                       Foreground="#EAEAEA" FontSize="12.5"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                            <Ellipse Grid.Column="1" Width="6" Height="6" Fill="#4ADE80"
+                                                     Margin="6,1,0,0" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                        </Grid>
+                                        <Viewbox Grid.Column="2" Margin="10,0,2,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <Viewbox.Style>
                                                 <Style TargetType="Viewbox">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -602,10 +648,10 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <TextBlock Text="&#xB7;" FontSize="11" Margin="5,0,5,0" VerticalAlignment="Center">
+                                                <TextBlock Text="&#160;&#xB7;&#160;" FontSize="11" VerticalAlignment="Center">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="#737373"/>
+                                                            <Setter Property="Foreground" Value="#9A9A9A"/>
                                                             <Setter Property="Visibility" Value="Collapsed"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding HasMainSeparator}" Value="True">
@@ -620,7 +666,7 @@
                                                            MaxWidth="180" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="#737373"/>
+                                                            <Setter Property="Foreground" Value="#9A9A9A"/>
                                                             <Setter Property="Visibility" Value="Collapsed"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding HasSubLabel}" Value="True">
@@ -672,7 +718,7 @@
                                                 </StackPanel>
                                             </StackPanel>
                                         </Viewbox>
-                                        <Button x:Name="BtnDeleteItem" Grid.Column="4"
+                                        <Button x:Name="BtnDeleteItem" Grid.Column="3"
                                                 Tag="{Binding Name}" Style="{StaticResource HoverRowDeleteBtn}"
                                                 ToolTip="Remove account"/>
                                     </Grid>
@@ -680,7 +726,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock x:Name="EmptyHint" Text="Log in on Roblox, then click Save."
-                                   Foreground="#6E6E6E" FontSize="12" HorizontalAlignment="Center"
+                                   Foreground="#909090" FontSize="12" HorizontalAlignment="Center"
                                    VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
                 </Border>
@@ -694,34 +740,36 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Margin="0,2,0,0">
+                <StackPanel Grid.Row="0">
                     <!-- Server / Game Target -->
-                    <Grid Margin="0,0,0,6">
+                    <Grid Height="24" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Server / Game" Foreground="#A6A6A6" FontSize="12" VerticalAlignment="Center"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button x:Name="BtnSaveServer" Content="Save link" Style="{StaticResource GhostBtn}"
-                                    Padding="6,2" Margin="0,0,2,0" Visibility="Collapsed"
-                                    ToolTip="Save this target for quick reuse"/>
-                            <Button x:Name="BtnSavedServers" Style="{StaticResource GhostBtn}" Padding="6,2"
-                                    ToolTip="Choose from saved servers or games">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Saved" VerticalAlignment="Center"/>
-                                    <Path Data="M 0,0 L 3.5,3.5 L 7,0" Stroke="#9E9E9E" StrokeThickness="1.2"
-                                          Margin="4,1,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
+                        <TextBlock Text="Server / Game" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnSavedServers" Grid.Column="1" Style="{StaticResource GhostBtn}" VerticalAlignment="Center"
+                                ToolTip="Choose a saved Place ID or private server URL.">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Saved" VerticalAlignment="Center"/>
+                                <Path Data="M 0.65,0.65 L 4,4.35 L 7.35,0.65"
+                                      Width="8" Height="5" Stretch="None"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Margin="5,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </Grid>
 
                     <Grid Margin="0,0,0,10">
-                        <TextBox x:Name="TxtSvv" Style="{StaticResource WinTextBox}" Padding="9,0,26,0"
+                        <TextBox x:Name="TxtSvv" Style="{StaticResource WinTextBox}" Padding="9,0,56,0"
                                  ToolTip="Supports VIP server link, game URL, Place ID, or PlaceID:JobID (Smart Paste enabled)"/>
-                        <TextBlock x:Name="SvvHint" Text="VIP link, Place ID, or ID:JobID" Foreground="#6B6B6B" FontSize="11.5"
+                        <TextBlock x:Name="SvvHint" Text="VIP link, Place ID, or ID:JobID" Foreground="#8D8D8D" FontSize="11.5"
                                    VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                        <Button x:Name="BtnSaveServer" Style="{StaticResource BookmarkBtn}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Margin="0,0,26,0" Visibility="Collapsed"
+                                ToolTip="Bookmark current Place ID or server link"/>
                         <Button x:Name="BtnClearSvv" Style="{StaticResource RowDeleteBtn}"
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Margin="0,0,4,0" Visibility="Collapsed" ToolTip="Clear"/>
@@ -729,10 +777,11 @@
 
                     <Button x:Name="BtnLaunchSelected" Content="Select Accounts" Style="{StaticResource AccentBtn}"/>
 
-                    <Border Height="1" Background="#2B2B2B" Margin="0,16,0,14"/>
+                    <Border Height="1" Background="#333333" Margin="0,16,0,14"/>
 
-                    <!-- Blank Tabs -->
-                    <TextBlock Text="Blank tabs" Foreground="#8E8E8E" FontSize="12" Margin="0,0,0,6"/>
+                    <!-- Blank Windows -->
+                    <TextBlock x:Name="BlankWindowsHeader" Text="Blank windows" Foreground="#F3F3F3" FontSize="13" FontWeight="SemiBold"
+                               Margin="0,0,0,6" ToolTip="Open blank Roblox Home windows without joining a specific game."/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="52"/>
@@ -740,36 +789,45 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtCount" Text="1" Style="{StaticResource WinTextBox}" HorizontalContentAlignment="Center"
-                                 ToolTip="Number of blank Roblox windows to open (1-10)"/>
+                                ToolTip="Number of blank Roblox Home windows to open (1-10)."/>
                         <Button x:Name="BtnQuickOpen" Grid.Column="2" Content="Open" Style="{StaticResource WinBtn}"
                                 ToolTip="Open Roblox windows without switching saved accounts"/>
                     </Grid>
                 </StackPanel>
 
                 <!-- Bottom Close All -->
-                <Button x:Name="BtnKillAll" Grid.Row="2" Content="Close All" Style="{StaticResource DangerBtn}"
-                        IsEnabled="False" ToolTip="Force close all running Roblox windows"/>
+                <Button x:Name="BtnKillAll" Grid.Row="2" Content="Close All (0)" Style="{StaticResource DangerBtn}"
+                        VerticalAlignment="Bottom" IsEnabled="False"
+                        ToolTip="Close all active Roblox windows after confirmation."/>
             </Grid>
         </Grid>
 
         <!-- Status Bar -->
-        <Border Grid.Row="1" Background="#161616" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="16,6,10,6">
+        <Border Grid.Row="1" Background="#161616" BorderBrush="#303030" BorderThickness="0,1,0,0" Padding="16,6,10,6">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="StatusText" Text="Ready" Foreground="#888888" FontSize="11.5"
+                <TextBlock x:Name="StatusText" Text="Ready" Foreground="#9A9A9A" FontSize="11.5"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                     <StackPanel x:Name="ActivePanel" Orientation="Horizontal" VerticalAlignment="Center"
                                 Background="Transparent" Cursor="Hand" ToolTip="No active Roblox windows">
                         <Ellipse x:Name="ActiveDot" Width="6" Height="6" Fill="#555555" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock x:Name="ActiveText" Text="0 active" Foreground="#888888" FontSize="11.5" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ActiveText" Text="0 active" Foreground="#9A9A9A" FontSize="11.5" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <Border Width="1" Height="12" Background="#2C2C2C" Margin="10,0,6,0" VerticalAlignment="Center"/>
-                    <Button x:Name="BtnOptions" Content="Options" Style="{StaticResource GhostBtn}" Padding="6,2"
-                            ToolTip="Arrange windows, always on top, tray mode, CPU priority, and tools"/>
+                    <Border Width="1" Height="12" Background="#343434" Margin="10,0,6,0" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnOptions" Style="{StaticResource GhostBtn}" Padding="6,2"
+                            ToolTip="Configure window layout, launch settings, tray mode, and tools.">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path x:Name="OptionsGear" Data="M 5.1,0.7 L 6.9,0.7 L 7.2,2.0 L 8.1,2.4 L 9.2,1.8 L 10.4,3.0 L 9.8,4.1 L 10.2,5.0 L 11.5,5.3 L 11.5,7.0 L 10.2,7.3 L 9.8,8.2 L 10.4,9.3 L 9.2,10.5 L 8.1,9.9 L 7.2,10.3 L 6.9,11.6 L 5.1,11.6 L 4.8,10.3 L 3.9,9.9 L 2.8,10.5 L 1.6,9.3 L 2.2,8.2 L 1.8,7.3 L 0.5,7.0 L 0.5,5.3 L 1.8,5.0 L 2.2,4.1 L 1.6,3.0 L 2.8,1.8 L 3.9,2.4 L 4.8,2.0 Z M 6,4.0 A 1.65,1.65 0 1 0 6,8.3 A 1.65,1.65 0 1 0 6,4.0 Z"
+                                  Width="12" Height="12" Stretch="Fill" Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.1" StrokeLineJoin="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Options" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>

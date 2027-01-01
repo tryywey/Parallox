@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace Parallox;
@@ -20,7 +21,8 @@ public partial class MainWindow
         };
         AccountList.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, e) =>
         {
-            if (e.OriginalSource is Button { Name: "BtnDeleteItem", DataContext: AccountItem a }) Remove(a);
+            var button = e.OriginalSource as Button ?? e.Source as Button;
+            if (button is { Name: "BtnDeleteItem", DataContext: AccountItem a }) Remove(a);
         }));
         AccountList.MouseDoubleClick += (_, e) =>
         {
@@ -54,6 +56,11 @@ public partial class MainWindow
                 foreach (var item in menu.Items.OfType<MenuItem>())
                     if (item.IsCheckable) item.IsChecked = int.TryParse(item.Tag?.ToString(), out int n) && n == level;
             }
+        };
+        AccountContextMenu.Closed += (_, _) =>
+        {
+            AccountContextMenu.PlacementTarget = null;
+            AccountContextMenu.Placement = PlacementMode.MousePoint;
         };
         foreach (var menu in new[] { CtxFps, CtxGraphics })
         foreach (var item in menu.Items.OfType<MenuItem>())

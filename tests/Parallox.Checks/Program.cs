@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -240,7 +241,7 @@ internal static class Program
         var xaml = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Preview.xaml"));
         xaml.Root.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml")).Remove();
         xaml.Root.Attribute("Icon").Remove();
-        var window = (Window)XamlReader.Parse(xaml.ToString());
+        var window = (Window)XamlReader.Parse(xaml.ToString(SaveOptions.DisableFormatting));
         var list = (ListBox)window.FindName("AccountList");
         Check(list.ContextMenu.Items.OfType<MenuItem>().Any(x => x.Name == "CtxGraphics") &&
             list.ContextMenu.Items.OfType<MenuItem>().Any(x => x.Name == "CtxSmallWindow" &&
@@ -248,6 +249,14 @@ internal static class Program
         var flatButtons = new[] { "BtnOptions", "BtnAll", "BtnSaveAcc", "BtnNewLogin", "BtnSaveServer", "BtnSavedServers" }
             .Select(n => (Button)window.FindName(n)).ToArray();
         Check(flatButtons.All(b => b.FocusVisualStyle == null), "Flat buttons hide focus rectangle");
+        Check((string)((Button)window.FindName("BtnSaveServer")).ToolTip == "Bookmark current Place ID or server link" &&
+            ((TextBlock)window.FindName("BlankWindowsHeader")).Text == "Blank windows",
+            "Updated action and section labels");
+        var killAll = (Button)window.FindName("BtnKillAll");
+        Check((string)killAll.Content == "Close All (0)" && !killAll.IsEnabled,
+            "Close All starts disabled with an active count");
+        var optionGear = (System.Windows.Shapes.Path)window.FindName("OptionsGear");
+        Check(optionGear.Width == 12 && optionGear.Height == 12, "Options gear icon size");
         var countBox = (TextBox)window.FindName("TxtCount");
         countBox.IsEnabled = false;
         countBox.ApplyTemplate();
@@ -258,19 +267,35 @@ internal static class Program
             "Disabled count input matches disabled buttons");
         countBox.IsEnabled = true;
         list.ItemsSource = new[] {
-            new AccountItem { Name="Orbit", IsMain=true, FpsLimit=60, GraphicsLevel=8, IsRunning=true },
-            new AccountItem { Name="Juniper", FpsLimit=20, GraphicsLevel=1, IsMuted=true, IsSmallWindow=true },
-            new AccountItem { Name="Lumen", GraphicsLevel=0 },
-            new AccountItem { Name="Echo" },
-            new AccountItem { Name="NebulaNavigator_2027", FpsLimit=144, GraphicsLevel=10, IsMuted=true, IsSmallWindow=true }
+            new AccountItem { Name="rip_luffy", IsMain=true, FpsLimit=120, IsRunning=true },
+            new AccountItem { Name="ichigo1101", FpsLimit=20, GraphicsLevel=1, IsSmallWindow=true },
+            new AccountItem { Name="FuzzyAlt_01", FpsLimit=15, GraphicsLevel=1, IsMuted=true, IsSmallWindow=true },
+            new AccountItem { Name="ILoveRNG_123" },
+            new AccountItem { Name="PleaseDontDisconnect" }
         };
-        ((TextBlock)window.FindName("AccountsCount")).Text = "5";
+        ((Run)window.FindName("AccountsCountRun")).Text = " 5";
         ((TextBlock)window.FindName("ActiveText")).Text = "1 active";
+        ((System.Windows.Shapes.Ellipse)window.FindName("ActiveDot")).Fill =
+            new SolidColorBrush(Color.FromRgb(74, 222, 128));
         ((TextBlock)window.FindName("EmptyHint")).Visibility = Visibility.Collapsed;
-        ((Button)window.FindName("BtnLaunchSelected")).Content = "Launch (2 Accounts)";
-        ((Button)window.FindName("BtnKillAll")).IsEnabled = true;
+        ((TextBlock)window.FindName("SvvHint")).Visibility = Visibility.Collapsed;
+        var sampleAccounts = list.Items.Cast<AccountItem>().ToArray();
+        var launchButton = (Button)window.FindName("BtnLaunchSelected");
+        launchButton.Content = MainWindow.LaunchButtonLabel(true, sampleAccounts.Take(3).ToArray());
+        launchButton.ToolTip = MainWindow.LaunchButtonToolTip(true, sampleAccounts.Take(3).ToArray());
+        ((TextBox)window.FindName("TxtSvv")).Text = "1537690962";
+        ((Button)window.FindName("BtnSaveServer")).Visibility = Visibility.Visible;
+        ((Button)window.FindName("BtnClearSvv")).Visibility = Visibility.Visible;
+        killAll.Content = "Close All (1)";
+        killAll.IsEnabled = true;
+        list.SelectedItems.Add(list.Items[0]);
         list.SelectedItems.Add(list.Items[1]);
         list.SelectedItems.Add(list.Items[2]);
+        Check((string)launchButton.Content == "Join (2 new)" &&
+            MainWindow.LaunchButtonLabel(true, [sampleAccounts[0]]) == "Focus window" &&
+            MainWindow.LaunchButtonLabel(true, [sampleAccounts[0], sampleAccounts[0]]) == "Already running" &&
+            MainWindow.LaunchButtonToolTip(true, sampleAccounts.Take(3).ToArray()).ToString().Contains("Already-running accounts are skipped"),
+            "Join label and tooltip reflect already-running profiles");
         var visual = (FrameworkElement)window.Content;
         visual.Measure(new Size(560, double.PositiveInfinity));
         visual.Arrange(new Rect(0, 0, 560, visual.DesiredSize.Height));
@@ -278,13 +303,16 @@ internal static class Program
         Check(visual.ActualHeight > 200 && list.ActualWidth > 200, "WPF layout");
         var icons = Descendants(list).OfType<System.Windows.Shapes.Path>()
             .Where(p => p.ToolTip is "Muted" or "Small Window").ToArray();
-        Check(icons.Count(p => (string)p.ToolTip == "Muted" && p.Visibility == Visibility.Visible) == 2 &&
+        Check(icons.Count(p => (string)p.ToolTip == "Muted" && p.Visibility == Visibility.Visible) == 1 &&
             icons.Count(p => (string)p.ToolTip == "Small Window" && p.Visibility == Visibility.Visible) == 2,
             "Profile metadata vector icons");
-        var longNameBlock = Descendants(list).OfType<TextBlock>().Single(t => t.Text == "NebulaNavigator_2027");
-        var rowGrid = (Grid)VisualTreeHelper.GetParent(longNameBlock);
-        Check(Grid.GetColumn(longNameBlock) == 2 && rowGrid.ColumnDefinitions[2].Width.IsStar &&
-            longNameBlock.TextTrimming == TextTrimming.CharacterEllipsis && longNameBlock.Margin.Right >= 8,
+        Check(!Descendants(list).OfType<Button>().Any(b => b.Name == "BtnRowMenu"),
+            "Account actions use the right-click context menu");
+        var longNameBlock = Descendants(list).OfType<TextBlock>().Single(t => t.Text == "PleaseDontDisconnect");
+        var nameGrid = (Grid)VisualTreeHelper.GetParent(longNameBlock);
+        Check(Grid.GetColumn(longNameBlock) == 0 && nameGrid.ColumnDefinitions[0].Width.IsStar &&
+            nameGrid.ColumnDefinitions[1].Width.IsAuto &&
+            longNameBlock.TextTrimming == TextTrimming.CharacterEllipsis,
             "Long profile names truncate in a star column");
         if (args.Length == 1)
         {

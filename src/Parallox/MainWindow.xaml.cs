@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private AccountItem[] Selected => Pref.Accounts.Where(a => AccountList.SelectedItems.Contains(a)).ToArray();
     private AccountItem One => AccountList.SelectedItem as AccountItem;
     private static readonly Brush Mint = new SolidColorBrush(Color.FromRgb(158, 212, 190));
+    private static readonly Brush RunningGreen = new SolidColorBrush(Color.FromRgb(74, 222, 128));
 
     public MainWindow()
     {
@@ -130,8 +131,10 @@ public partial class MainWindow : Window
             int count = instances.Tick(++second);
             launcher.Tick();
             ActiveText.Text = $"{count} active";
-            ActiveDot.Fill = count > 0 ? Mint : Brushes.DimGray;
-            BtnKillAll.IsEnabled = count > 0 || launcher.Busy;
+            ActiveDot.Fill = count > 0 ? RunningGreen : Brushes.DimGray;
+            BtnKillAll.Content = $"Close All ({count})";
+            BtnKillAll.IsEnabled = count > 0;
+            UpdateButtons();
         }
         catch (Exception ex) { settings.Log("Monitor: " + ex.GetType().Name); }
     }
@@ -140,7 +143,7 @@ public partial class MainWindow : Window
     {
         AccountList.ItemsSource = Pref.Accounts;
         AccountList.Items.Refresh();
-        AccountsCount.Text = Pref.Accounts.Count.ToString();
+        AccountsCountRun.Text = " " + Pref.Accounts.Count;
         EmptyHint.Visibility = Pref.Accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateButtons();
     }
@@ -148,16 +151,47 @@ public partial class MainWindow : Window
     private void UpdateButtons()
     {
         bool join = !string.IsNullOrWhiteSpace(TxtSvv.Text);
-        int count = Selected.Length;
-        BtnLaunchSelected.Content = launcher.Busy ? "Stop queue" :
-            count == 0 ? (join ? "Join" : "Select Accounts") :
-            $"{(join ? "Join" : "Launch")} ({count} {(count == 1 ? "Account" : "Accounts")})";
+        var selected = Selected;
+        int count = selected.Length;
+        BtnLaunchSelected.Content = launcher.Busy ? "Stop queue" : LaunchButtonLabel(join, selected);
+        BtnLaunchSelected.ToolTip = launcher.Busy ? "Stop the current launch queue." : LaunchButtonToolTip(join, selected);
         BtnLaunchSelected.IsEnabled = launcher.Busy || join || count > 0;
         BtnLaunchSelected.Style = (Style)FindResource(launcher.Busy ? "StopBtn" : "AccentBtn");
         BtnQuickOpen.IsEnabled = BtnSaveAcc.IsEnabled = BtnNewLogin.IsEnabled = !launcher.Busy;
         TxtCount.IsEnabled = !launcher.Busy;
         SvvHint.Visibility = join ? Visibility.Collapsed : Visibility.Visible;
         BtnClearSvv.Visibility = BtnSaveServer.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal static string LaunchButtonLabel(bool join, AccountItem[] selected)
+    {
+        int running = selected.Count(a => a.IsRunning);
+        int pending = selected.Length - running;
+        if (selected.Length == 0) return join ? "Join" : "Select Accounts";
+        if (running == 1 && pending == 0) return "Focus window";
+        if (pending == 0) return "Already running";
+        string action = join ? "Join" : "Launch";
+        return running > 0
+            ? $"{action} ({pending} new)"
+            : $"{action} ({selected.Length} {(selected.Length == 1 ? "Account" : "Accounts")})";
+    }
+
+    internal static string LaunchButtonToolTip(bool join, AccountItem[] selected)
+    {
+        int running = selected.Count(a => a.IsRunning);
+        int pending = selected.Length - running;
+        if (selected.Length == 1 && running == 1)
+            return "Focus this account's running window. The server target is not applied to an active window.";
+        if (selected.Length > 1 && pending == 0)
+            return "All selected accounts are already running; no new windows will launch.";
+        if (running > 0)
+            return $"{(join ? "Join" : "Launch")} the {pending} selected account{(pending == 1 ? "" : "s")} that are not running. Already-running accounts are skipped.";
+        if (join) return selected.Length == 0
+            ? "Join the target in a new Roblox window, or select accounts to use their saved profiles."
+            : "Join the target with the selected accounts.";
+        return selected.Length == 0
+            ? "Select accounts to launch."
+            : "Launch the selected accounts with their saved profiles.";
     }
 
     private bool TryTarget(out string target)
