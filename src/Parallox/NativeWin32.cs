@@ -52,6 +52,22 @@ public static class RamHelper {
 }
 
 public static class NativeWin32 {
+    private const int GWL_STYLE = -16;
+    private const int WS_MAXIMIZEBOX = 0x00010000;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    public static void DisableMaximizeBox(IntPtr hwnd) {
+        if (hwnd == IntPtr.Zero) return;
+        int style = GetWindowLong(hwnd, GWL_STYLE);
+        if ((style & WS_MAXIMIZEBOX) != 0)
+            SetWindowLong(hwnd, GWL_STYLE, style & ~WS_MAXIMIZEBOX);
+    }
+
     [DllImport("dwmapi.dll", PreserveSig = true)]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 

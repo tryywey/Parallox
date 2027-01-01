@@ -57,6 +57,7 @@ public partial class MainWindow
             if (settings.Servers.ContainsKey(name) && !Confirm("Replace link", "Replace the saved destination?")) return;
             settings.Servers[name] = TxtSvv.Text.Trim();
             Guard(settings.SaveServers);
+            UpdateButtons();
         };
         BtnSavedServers.Click += (_, _) =>
         {
@@ -64,11 +65,25 @@ public partial class MainWindow
             if (settings.Servers.Count == 0) Add(menu, "No saved servers").IsEnabled = false;
             else
             {
-                foreach (var (name, url) in settings.Servers) Add(menu, name, () => TxtSvv.Text = url);
+                string currentInput = TxtSvv.Text.Trim();
+                foreach (var (name, url) in settings.Servers)
+                {
+                    var item = Add(menu, name, () => TxtSvv.Text = url,
+                        currentInput.Length > 0 && string.Equals(currentInput, url?.Trim(), StringComparison.OrdinalIgnoreCase));
+                    item.ToolTip = url;
+                }
                 menu.Items.Add(new Separator());
+                var copy = Add(menu, "Copy saved link");
+                foreach (var (name, url) in settings.Servers)
+                    Add(copy, name, () => { Clipboard.SetText(url); Status($"Copied link for {name}."); });
                 var remove = Add(menu, "Remove saved");
                 foreach (var name in settings.Servers.Keys)
-                    Add(remove, name, () => { settings.Servers.Remove(name); settings.SaveServers(); });
+                    Add(remove, name, () =>
+                    {
+                        settings.Servers.Remove(name);
+                        settings.SaveServers();
+                        UpdateButtons();
+                    });
             }
             menu.IsOpen = true;
         };
@@ -91,13 +106,24 @@ public partial class MainWindow
         Add(smallSize, "Tiny (280×210)", () => { Pref.TinySmallWindow = true; instances.ReapplySmallWindows(); Save(); }, Pref.TinySmallWindow);
         Add(menu, "Always on top", () => { Topmost = Pref.AlwaysOnTop = !Pref.AlwaysOnTop; Save(); }, Pref.AlwaysOnTop);
         Add(menu, "Minimize to tray", () => { tray.Visible = Pref.MinimizeToTray = !Pref.MinimizeToTray; Save(); }, Pref.MinimizeToTray);
+        Add(menu, "Hide usernames", () =>
+        {
+            Pref.HideUsernames = !Pref.HideUsernames;
+            RefreshPreservingSelection();
+            Tick();
+            Save();
+        }, Pref.HideUsernames);
         Add(menu, "Lower CPU priority for extra tabs", () =>
         {
             Pref.LowerCpuExtra = !Pref.LowerCpuExtra;
             instances.Priorities(MultiInstanceManager.Ids());
             Save();
         }, Pref.LowerCpuExtra);
-        Add(menu, "Auto-relaunch", () => { Pref.AutoRelaunch = !Pref.AutoRelaunch; Save(); }, Pref.AutoRelaunch);
+        string relaunchState = !Pref.AutoRelaunch ? "Off" : (Pref.AutoRelaunchSkipMain ? "Alts only" : "All");
+        var relaunch = Add(menu, $"Auto-relaunch ({relaunchState})");
+        Add(relaunch, "Off", () => { Pref.AutoRelaunch = false; Save(); }, !Pref.AutoRelaunch);
+        Add(relaunch, "All accounts", () => { Pref.AutoRelaunch = true; Pref.AutoRelaunchSkipMain = false; Save(); }, Pref.AutoRelaunch && !Pref.AutoRelaunchSkipMain);
+        Add(relaunch, "Alts only (skip Main)", () => { Pref.AutoRelaunch = true; Pref.AutoRelaunchSkipMain = true; Save(); }, Pref.AutoRelaunch && Pref.AutoRelaunchSkipMain);
         menu.Items.Add(new Separator());
         Add(menu, $"Launch delay ({Pref.DelaySeconds}s)...", () =>
         {

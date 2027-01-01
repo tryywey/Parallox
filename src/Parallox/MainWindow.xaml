@@ -168,6 +168,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bg" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="1"
                                 CornerRadius="4" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -179,8 +180,9 @@
                                 <Setter TargetName="bg" Property="Background" Value="#7DB79F"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bg" Property="Background" Value="#272B29"/>
-                                <Setter Property="Foreground" Value="#5E6863"/>
+                                <Setter TargetName="bg" Property="Background" Value="#252927"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#323835"/>
+                                <Setter Property="Foreground" Value="#75827C"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -385,6 +387,9 @@
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
+                            <Trigger Property="Tag" Value="Saved">
+                                <Setter TargetName="icon" Property="Stroke" Value="#9ED4BE"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -479,9 +484,10 @@
         </Style>
 
         <Style x:Key="WinAccountRow" TargetType="ListBoxItem">
-            <Setter Property="Margin" Value="0,1,0,1"/>
+            <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Height" Value="34"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -489,7 +495,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="row" Background="Transparent" CornerRadius="4" Padding="9,0,6,0">
+                        <Border x:Name="row" Margin="0,1,0,1" Background="Transparent" CornerRadius="4" Padding="9,0,8,0">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -499,6 +505,13 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="row" Property="Background" Value="#242E2A"/>
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="True"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="row" Property="Background" Value="#2B3833"/>
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -560,7 +573,6 @@
                                     <MenuItem x:Name="CtxClose" Header="Close window"/>
                                     <Separator/>
                                     <MenuItem x:Name="CtxSetMain" Header="Set as Main"/>
-                                    <MenuItem x:Name="CtxUpdateSession" Header="Update saved session"/>
                                     <MenuItem x:Name="CtxMute" Header="Mute audio" IsCheckable="True"/>
                                     <MenuItem x:Name="CtxSmallWindow" Header="Small Window" IsCheckable="True"/>
                                     <MenuItem x:Name="CtxFps" Header="FPS limit">
@@ -600,7 +612,6 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <CheckBox Grid.Column="0" Style="{StaticResource WinCheckBox}"
                                                   IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}"
@@ -610,7 +621,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                            <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
                                                        Foreground="#EAEAEA" FontSize="12.5"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
@@ -723,9 +734,6 @@
                                                 </StackPanel>
                                             </StackPanel>
                                         </Viewbox>
-                                        <Button x:Name="BtnDeleteItem" Grid.Column="3"
-                                                Tag="{Binding Name}" Style="{StaticResource HoverRowDeleteBtn}"
-                                                ToolTip="Remove account"/>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

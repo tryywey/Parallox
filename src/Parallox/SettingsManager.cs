@@ -20,6 +20,8 @@ internal sealed class Preferences
     public bool MinimizeToTray { get; set; }
     public bool LowerCpuExtra { get; set; }
     public bool AutoRelaunch { get; set; }
+    public bool AutoRelaunchSkipMain { get; set; }
+    public bool HideUsernames { get; set; }
     public bool TinySmallWindow { get; set; }
     public double WindowHeight { get; set; }
     public string[] LastSelected { get; set; } = [];
@@ -49,6 +51,23 @@ internal sealed class SettingsManager
         Options = Read<Preferences>("config.json");
         Servers = Read<Dictionary<string,string>>("servers.json");
         foreach (var a in Options.Accounts) a.IsRunning = false;
+        SyncAccountMasks();
+    }
+
+    internal static string MaskUsername(string realName, int oneBasedIndex, bool hide) =>
+        hide ? $"Account {Math.Max(1, oneBasedIndex)}" : (realName ?? "");
+
+    internal string DisplayName(AccountItem account)
+    {
+        if (account == null) return "Instance";
+        int idx = Options.Accounts.IndexOf(account);
+        return MaskUsername(account.Name, idx >= 0 ? idx + 1 : 1, Options.HideUsernames);
+    }
+
+    internal void SyncAccountMasks()
+    {
+        for (int i = 0; i < Options.Accounts.Count; i++)
+            Options.Accounts[i].SetMask(Options.HideUsernames, i + 1);
     }
 
     private T Read<T>(string name) where T : class, new()

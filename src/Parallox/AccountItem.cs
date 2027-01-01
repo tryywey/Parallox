@@ -13,10 +13,23 @@ public class AccountItem : INotifyPropertyChanged {
     private bool _isMain = false;
     private bool _isMuted = false;
     private bool _isSmallWindow = false;
+    [System.Text.Json.Serialization.JsonIgnore] private bool _hideUsername = false;
+    [System.Text.Json.Serialization.JsonIgnore] private int _displayIndex = 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => SettingsManager.MaskUsername(_name, _displayIndex, _hideUsername);
+
+    internal void SetMask(bool hide, int oneBasedIndex) {
+        if (_hideUsername == hide && _displayIndex == oneBasedIndex) return;
+        _hideUsername = hide;
+        _displayIndex = oneBasedIndex;
+        OnPropertyChanged("DisplayName");
+        OnPropertyChanged("RowToolTip");
+    }
 
     public string Name {
         get { return _name; }
-        set { _name = value; OnPropertyChanged("Name"); OnPropertyChanged("RowToolTip"); }
+        set { _name = value; OnPropertyChanged("Name"); OnPropertyChanged("DisplayName"); OnPropertyChanged("RowToolTip"); }
     }
 
     public string Note {
@@ -109,7 +122,7 @@ public class AccountItem : INotifyPropertyChanged {
     public string RowToolTip {
         get {
             List<string> lines = new List<string>();
-            lines.Add(_isMain ? (_name + " (Main)") : _name);
+            lines.Add(_isMain ? (DisplayName + " (Main)") : DisplayName);
             if (!string.IsNullOrWhiteSpace(_savedText)) lines.Add(_savedText);
             List<string> tags = new List<string>();
             if (_isRunning) tags.Add("Running");

@@ -8,7 +8,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationIcon>Parallox.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Company>tryywey</Company>
     <Authors>tryywey</Authors>
     <RepositoryUrl Condition="'$(RepositoryUrl)' == ''">https://github.com/tryywey/Parallox</RepositoryUrl>

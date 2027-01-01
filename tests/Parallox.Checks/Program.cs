@@ -274,6 +274,56 @@ internal static class Program
             File.WriteAllText(storage, "{\"Username\":\"Locked_User\"}");
             using (new FileStream(storage, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 Check(ProfileStore.TryGetUsername(storage) == null, "Locked appStorage fallback");
+
+            Check(SettingsManager.MaskUsername("RealUser", 3, true) == "Account 3" &&
+                SettingsManager.MaskUsername("RealUser", 0, true) == "Account 1" &&
+                SettingsManager.MaskUsername("RealUser", 2, false) == "RealUser" &&
+                SettingsManager.MaskUsername(null, 1, false) == "", "Username masking helper");
+
+            var maskedItem = new AccountItem { Name = "RealUser", IsMain = true, FpsLimit = 30 };
+            bool displayChanged = false;
+            maskedItem.PropertyChanged += (_, e) => { if (e.PropertyName == "DisplayName") displayChanged = true; };
+            maskedItem.SetMask(true, 4);
+            Check(maskedItem.Name == "RealUser" && maskedItem.DisplayName == "Account 4" &&
+                displayChanged && maskedItem.RowToolTip.StartsWith("Account 4 (Main)") &&
+                !maskedItem.RowToolTip.Contains("RealUser") &&
+                maskedItem.SubLabel.Contains("30 FPS"), "Account mask hides display name and tooltip");
+            maskedItem.SetMask(false, 4);
+            Check(maskedItem.DisplayName == "RealUser" && maskedItem.RowToolTip.StartsWith("RealUser (Main)"),
+                "Account mask toggles back to real name");
+
+            string maskDir = Path.Combine(dir, "Masked");
+            Directory.CreateDirectory(maskDir);
+            var maskSettings = new SettingsManager(maskDir, maskDir, maskDir);
+            var secret = new AccountItem { Name = "SecretAlt", IsMain = true, FpsLimit = 30 };
+            maskSettings.Options.Accounts.Add(secret);
+            maskSettings.Options.HideUsernames = true;
+            maskSettings.SyncAccountMasks();
+            Check(secret.Name == "SecretAlt" && secret.DisplayName == "Account 1" &&
+                maskSettings.DisplayName(secret) == "Account 1" &&
+                secret.RowToolTip.StartsWith("Account 1 (Main)") && !secret.RowToolTip.Contains("SecretAlt"),
+                "Settings mask accounts in order without altering real names");
+            maskSettings.Save();
+            string maskConfig = File.ReadAllText(Path.Combine(maskDir, "config.json"));
+            var maskReload = new SettingsManager(maskDir, maskDir, maskDir);
+            var reloadedSecret = maskReload.Options.Accounts.Single();
+            Check(maskConfig.Contains("\"Name\": \"SecretAlt\"") && !maskConfig.Contains("DisplayName") &&
+                reloadedSecret.Name == "SecretAlt" && reloadedSecret.DisplayName == "Account 1" &&
+                reloadedSecret.RowToolTip.StartsWith("Account 1 (Main)") && !reloadedSecret.RowToolTip.Contains("SecretAlt") &&
+                maskReload.DisplayName(reloadedSecret) == "Account 1" && maskReload.Options.HideUsernames,
+                "Hidden username preserves real name in config.json");
+
+            var allPrefs = new Preferences { AutoRelaunch = true, AutoRelaunchSkipMain = false };
+            var altsPrefs = new Preferences { AutoRelaunch = true, AutoRelaunchSkipMain = true };
+            var offPrefs = new Preferences { AutoRelaunch = false };
+            Check(!MultiInstanceManager.ShouldAutoRelaunch(offPrefs, maskedItem) &&
+                !MultiInstanceManager.ShouldAutoRelaunch(offPrefs, new AccountItem()) &&
+                MultiInstanceManager.ShouldAutoRelaunch(allPrefs, maskedItem) &&
+                MultiInstanceManager.ShouldAutoRelaunch(allPrefs, new AccountItem()) &&
+                !MultiInstanceManager.ShouldAutoRelaunch(altsPrefs, maskedItem) &&
+                MultiInstanceManager.ShouldAutoRelaunch(altsPrefs, new AccountItem()) &&
+                !MultiInstanceManager.ShouldAutoRelaunch(allPrefs, null),
+                "Auto-relaunch off, all, and alts-only filters");
         }
         finally { root.Delete(true); }
 

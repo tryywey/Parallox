@@ -27,9 +27,10 @@ public partial class MainWindow : Window
     private bool showDownload;
     private Preferences Pref => settings.Options;
     private AccountItem[] Selected => Pref.Accounts.Where(a => AccountList.SelectedItems.Contains(a)).ToArray();
-    private AccountItem One => AccountList.SelectedItem as AccountItem;
+    private AccountItem One => Selected.Length == 1 ? Selected[0] : null;
     private static readonly Brush Mint = new SolidColorBrush(Color.FromRgb(158, 212, 190));
     private static readonly Brush RunningGreen = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+    private static readonly Brush IdleGray = new SolidColorBrush(Color.FromRgb(154, 154, 154));
 
     public MainWindow()
     {
@@ -53,11 +54,15 @@ public partial class MainWindow : Window
         instances.Restart += async request =>
         {
             await System.Threading.Tasks.Task.Delay(1500);
-            if (!exiting && Pref.AutoRelaunch && Pref.Accounts.Contains(request.Account))
+            if (!exiting && MultiInstanceManager.ShouldAutoRelaunch(Pref, request.Account) && Pref.Accounts.Contains(request.Account))
                 await launcher.Enqueue([request]);
         };
         Topmost = Pref.AlwaysOnTop;
-        SourceInitialized += (_, _) => DarkTitle(this);
+        SourceInitialized += (_, _) =>
+        {
+            DarkTitle(this);
+            NativeWin32.DisableMaximizeBox(new WindowInteropHelper(this).Handle);
+        };
         WireAccounts();
         WireTargets();
         Refresh();
@@ -88,7 +93,7 @@ public partial class MainWindow : Window
         {
             var lines = MultiInstanceManager.Ids().Select(id =>
             {
-                string name = instances.Active.TryGetValue(id, out var r) ? r.Account.Name : $"PID {id}";
+                string name = instances.Active.TryGetValue(id, out var r) ? settings.DisplayName(r.Account) : $"PID {id}";
                 return $"{name}   {Math.Max(0, RamHelper.GetPrivateWorkingSet(id)) / 1048576} MB";
             }).ToArray();
             ActivePanel.ToolTip = lines.Length == 0 ? "No active Roblox windows" : string.Join("\n", lines);
@@ -96,6 +101,7 @@ public partial class MainWindow : Window
         StatusText.MouseLeftButtonUp += (_, _) => { if (showDownload) Open(HandleHelper.DownloadUrl); };
         StateChanged += (_, _) =>
         {
+            if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
             if (WindowState == WindowState.Minimized && Pref.MinimizeToTray) Hide();
         };
         Loaded += (_, _) =>
@@ -116,11 +122,12 @@ public partial class MainWindow : Window
 
     private void Status(string text, bool warning = false)
     {
+        if (!warning && text == "Ready" && !HandleHelper.Available) { Missing(); return; }
         showDownload = false;
         StatusText.Cursor = Cursors.Arrow;
         StatusText.Text = text;
         StatusText.ToolTip = text;
-        StatusText.Foreground = warning ? Brushes.BurlyWood : Mint;
+        StatusText.Foreground = warning ? Brushes.BurlyWood : (text == "Ready" ? IdleGray : Mint);
     }
 
     private void Missing()
@@ -150,6 +157,7 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         AccountList.ItemsSource = Pref.Accounts;
+        settings.SyncAccountMasks();
         AccountList.Items.Refresh();
         AccountsCountRun.Text = " " + Pref.Accounts.Count;
         EmptyHint.Visibility = Pref.Accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -161,6 +169,8 @@ public partial class MainWindow : Window
         bool join = !string.IsNullOrWhiteSpace(TxtSvv.Text);
         var selected = Selected;
         int count = selected.Length;
+        BtnAll.Content = Pref.Accounts.Count > 0 && count == Pref.Accounts.Count ? "None" : "All";
+        BtnAll.IsEnabled = Pref.Accounts.Count > 0;
         BtnLaunchSelected.Content = launcher.Busy ? "Stop queue" : LaunchButtonLabel(join, selected);
         BtnLaunchSelected.ToolTip = launcher.Busy ? "Stop the current launch queue." : LaunchButtonToolTip(join, selected);
         BtnLaunchSelected.IsEnabled = launcher.Busy || join || count > 0;
@@ -169,6 +179,9 @@ public partial class MainWindow : Window
         TxtCount.IsEnabled = !launcher.Busy;
         SvvHint.Visibility = join ? Visibility.Collapsed : Visibility.Visible;
         BtnClearSvv.Visibility = BtnSaveServer.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
+        string currentInput = TxtSvv.Text.Trim();
+        BtnSaveServer.Tag = currentInput.Length > 0 && settings.Servers.Values.Any(url =>
+            string.Equals(currentInput, url?.Trim(), StringComparison.OrdinalIgnoreCase)) ? "Saved" : null;
     }
 
     internal static string LaunchButtonLabel(bool join, AccountItem[] selected)

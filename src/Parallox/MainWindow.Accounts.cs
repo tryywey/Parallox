@@ -7,33 +7,71 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 namespace Parallox;
 
 public partial class MainWindow
 {
+    private ListBoxItem FindRow(DependencyObject source)
+    {
+        if (source == null) return null;
+        return ItemsControl.ContainerFromElement(AccountList, source) as ListBoxItem;
+    }
+
+    private static bool IsInsideCheckBox(DependencyObject source)
+    {
+        while (source != null && source is not ListBoxItem)
+        {
+            if (source is CheckBox) return true;
+            if (source is FrameworkContentElement content)
+                source = LogicalTreeHelper.GetParent(content);
+            else if (source is Visual or Visual3D)
+                source = VisualTreeHelper.GetParent(source);
+            else
+                source = LogicalTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
     private void WireAccounts()
     {
         AccountList.SelectionChanged += (_, _) => UpdateButtons();
         AccountList.PreviewMouseRightButtonDown += (_, e) =>
         {
-            var row = ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) as ListBoxItem;
-            if (row is { IsSelected: false })
+            var row = FindRow(e.OriginalSource as DependencyObject);
+            e.Handled = true; // Prevent ListBoxItem.OnMouseRightButtonDown from toggling IsSelected in SelectionMode.Multiple
+            if (row?.DataContext is not AccountItem item) return;
+            if (!AccountList.SelectedItems.Contains(item))
             {
-                AccountList.UnselectAll();
-                row.IsSelected = true;
+                AccountList.SelectedItems.Clear();
+                AccountList.SelectedItems.Add(item);
             }
+            row.Focus();
         };
-        AccountList.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, e) =>
+        AccountList.ContextMenuOpening += (_, e) =>
         {
-            var button = e.OriginalSource as Button ?? e.Source as Button;
-            if (button is { Name: "BtnDeleteItem", DataContext: AccountItem a }) Remove(a);
-        }));
-        AccountList.MouseDoubleClick += (_, e) =>
+            bool mouseTriggered = e.CursorLeft != -1 || e.CursorTop != -1;
+            if ((mouseTriggered && FindRow(e.OriginalSource as DependencyObject) == null) || Selected.Length == 0)
+                e.Handled = true;
+        };
+        AccountList.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject) is not ListBoxItem) return;
-            if (One?.IsRunning == true) FocusPlayer(One);
-            else if (!launcher.Busy) LaunchSelected();
+            if (e.ClickCount != 2 || IsInsideCheckBox(e.OriginalSource as DependencyObject)) return;
+            var row = FindRow(e.OriginalSource as DependencyObject);
+            if (row?.DataContext is not AccountItem item) return;
+            e.Handled = true;
+            if (item.IsRunning) FocusPlayer(item);
+            else if (!launcher.Busy)
+            {
+                if (!AccountList.SelectedItems.Contains(item))
+                {
+                    AccountList.SelectedItems.Clear();
+                    AccountList.SelectedItems.Add(item);
+                }
+                LaunchSelected();
+            }
         };
         AccountList.KeyDown += (_, e) =>
         {
@@ -65,6 +103,12 @@ public partial class MainWindow
             var selected = Selected;
             bool any = selected.Length > 0;
             bool running = selected.Any(a => a.IsRunning);
+            int runningCount = selected.Count(a => a.IsRunning);
+            int pendingCount = selected.Length - runningCount;
+            CtxLaunch.Header = pendingCount > 1 ? $"Launch ({pendingCount})" : "Launch";
+            CtxClose.Header = runningCount > 1 ? $"Close windows ({runningCount})" : "Close window";
+            CtxRelaunch.Header = runningCount > 1 ? $"Relaunch ({runningCount})" : "Relaunch";
+            CtxRejoinTarget.Header = runningCount > 1 ? $"Rejoin current server ({runningCount})" : "Rejoin current server";
             foreach (var m in new[] { CtxFocus, CtxRelaunch, CtxClose })
                 m.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
             CtxFocus.IsEnabled = selected.Count(a => a.IsRunning) == 1;
@@ -76,7 +120,6 @@ public partial class MainWindow
             int idx = selected.Length == 1 ? Pref.Accounts.IndexOf(selected[0]) : -1;
             CtxMoveUp.IsEnabled = idx > 0;
             CtxMoveDown.IsEnabled = idx >= 0 && idx < Pref.Accounts.Count - 1;
-            CtxUpdateSession.IsEnabled = selected.Length == 1 && !running && !launcher.Busy;
             bool hasTarget = !string.IsNullOrWhiteSpace(TxtSvv.Text);
             CtxRejoinTarget.Visibility = running && hasTarget ? Visibility.Visible : Visibility.Collapsed;
             CtxRejoinTarget.IsEnabled = !launcher.Busy;
@@ -165,19 +208,6 @@ public partial class MainWindow
             foreach (var a in Pref.Accounts) a.IsMain = enable && a == target;
             Save();
         };
-        CtxUpdateSession.Click += (_, _) =>
-        {
-            var item = One;
-            if (item == null) return;
-            if (!Confirm("Update saved session", $"Replace the saved Roblox login for {item.Name} with the currently logged-in session?")) return;
-            Guard(() =>
-            {
-                profiles.Save(item);
-                RefreshPreservingSelection();
-                Status("Session updated.");
-                Save();
-            });
-        };
         CtxNote.Click += (_, _) =>
         {
             var item = One;
@@ -198,10 +228,11 @@ public partial class MainWindow
         if (Pref.Accounts.Any(a => a != item && name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)))
         { Status("That name is already in use.", true); return; }
         item.Name = name;
+        settings.SyncAccountMasks();
         Save();
     }
 
-    private void RefreshPreservingSelection()
+    internal void RefreshPreservingSelection()
     {
         var sel = Selected;
         Refresh();
@@ -225,21 +256,28 @@ public partial class MainWindow
 
     private void SaveAccount()
     {
-        string suggested = ProfileStore.SuggestProfileName(
-            profiles.TryGetActiveRobloxUsername(), Pref.Accounts.Select(a => a.Name), Pref.Accounts.Count + 1);
-        var name = Prompt("Save current account",
-            "Save a private snapshot of the current Roblox login on this Windows account. Choose a profile name.",
-            suggested);
+        string activeUser = ProfileStore.SanitizeProfileName(profiles.TryGetActiveRobloxUsername());
+        var existingMatch = activeUser == null
+            ? null
+            : Pref.Accounts.FirstOrDefault(a => a.Name.Equals(activeUser, StringComparison.OrdinalIgnoreCase));
+        string suggested = existingMatch != null
+            ? existingMatch.Name
+            : ProfileStore.SuggestProfileName(activeUser, Pref.Accounts.Select(a => a.Name), Pref.Accounts.Count + 1);
+        string body = !Pref.HideUsernames && activeUser != null
+            ? $"Current Roblox login: {activeUser}\nChoose a profile name (use an existing name to update its login and keep settings)."
+            : "Save the current Roblox login on this Windows account. Use an existing profile name to update its login and keep settings.";
+        var name = Prompt("Save current account", body, suggested);
         if (string.IsNullOrWhiteSpace(name)) return;
         var item = Pref.Accounts.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (item != null && !Confirm("Replace profile", "Replace this saved sign-in?")) return;
+        bool updating = item != null;
+        if (updating && !Confirm("Update profile login", $"Replace the saved Roblox login for {settings.DisplayName(item)} and keep its settings?")) return;
         Guard(() =>
         {
             item ??= new AccountItem { Name = name };
             profiles.Save(item);
             if (!Pref.Accounts.Contains(item)) Pref.Accounts.Add(item);
-            Refresh();
-            Status("Profile saved.");
+            RefreshPreservingSelection();
+            Status(updating ? "Profile login updated." : "Profile saved.");
             Save();
         });
     }
@@ -248,7 +286,7 @@ public partial class MainWindow
     {
         if (a == null) return;
         if (launcher.Busy || a.IsRunning) { Status("Stop the queue and close this account first.", true); return; }
-        if (!Confirm("Remove profile", $"Delete the local profile for {a.Name}?")) return;
+        if (!Confirm("Remove profile", $"Delete the local profile for {settings.DisplayName(a)}?")) return;
         Guard(() =>
         {
             profiles.Remove(a);

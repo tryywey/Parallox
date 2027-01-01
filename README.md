@@ -5,64 +5,62 @@
 [![License](https://img.shields.io/badge/License-Personal%20Use%20Only-1C1C1C?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/tryywey/Parallox?style=flat-square&color=9ED4BE)](https://github.com/tryywey/Parallox/releases)
 
-A lightweight Windows desktop launcher for running and managing multiple Roblox accounts side by side.
+A small Windows app for running and switching between multiple Roblox accounts on one PC.
 
 ![Parallox UI Preview](docs/preview.png)
 
-*Rendered from the WPF layout using sample profiles.*
+## What it does
 
-## Features
-
-- **Multi-instance launching:** Run multiple desktop Roblox windows in order without closing active sessions.
-- **Per-account settings:** Set individual FPS caps (5–240), graphics quality (`Auto` or levels 1–10), audio mute, and custom notes.
-- **Direct server joining:** Launch straight into a Place ID, game URL, private/VIP server link, or `PlaceID:JobID`—and bookmark frequent destinations.
-- **Bootstrapper friendly:** Automatically uses Fishstrap or Bloxstrap for the first window when installed, with fallback support for Voidstrap and standard desktop Roblox.
-- **Window & background controls:** Built-in window layouts, always-on-top, system tray mode, lower CPU priority for extra tabs, and auto-relaunch for closed windows.
-- **Local-only privacy:** No DLL injection, no memory patching, no cookie parsing, and no telemetry.
+- **Run multiple accounts at once:** Open several desktop Roblox windows side by side without logging out of your other accounts.
+- **Separate settings per account:** Give each account its own FPS limit (5-240), graphics level (`Auto` or 1-10), mute toggle, and note.
+- **Join servers directly:** Paste a Place ID, game link, VIP server link, or `PlaceID:JobID` to hop straight in. Bookmark servers you visit often, or move running accounts to a new server with one click.
+- **Keep extra windows out of the way:** Arrange windows into a grid or 70/30 main-and-alts split, minimize just your alts, save your own custom window positions, or pin alts into a small stack on the side (`Compact` or `Tiny`).
+- **Lighter background tabs:** Lower CPU priority (with Windows 11 Efficiency Mode) for extra windows, hide account names on screen when streaming or taking screenshots, and optionally relaunch closed windows (all accounts or alts only).
+- **Works with bootstrappers:** Uses Fishstrap or Bloxstrap for the first window if you have them installed, with fallback to Voidstrap or standard Roblox.
+- **Works completely offline:** Parallox does not connect to the internet, read browser cookies, call Roblox APIs, or modify game memory.
 
 ## Setup
 
-1. Make sure you are on **Windows 10 or 11 (x64)** with the desktop Roblox player installed (launch it once so installation completes; the Microsoft Store version is not supported).
-2. Download `Parallox.exe` (~1–2 MB) from [**GitHub Releases**](https://github.com/tryywey/Parallox/releases). It requires the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0); Windows will also prompt you to download it on first run if it is missing.
-3. Install the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) if you do not already have it (Windows will also prompt you to download it on first launch).
-4. *(Required for multiple windows)* Download [**Handle** from Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/handle), extract the archive, and place `handle64.exe` in the same folder as `Parallox.exe`.
-   - You can still launch a single window without Handle. If it is missing, clicking the warning banner in the app (or **Options → Tools**) opens Microsoft's download page directly.
-   - Please review Microsoft's Sysinternals license before use; Parallox invokes Handle with `-accepteula`.
-5. Run `Parallox.exe` under your Windows user account. Administrator permission is requested so Handle can unlock multi-instance handles.
+1. Use **Windows 10 or 11 (x64)** with the standard desktop Roblox player installed (the Microsoft Store app is not supported).
+2. Install the [**.NET 8 Desktop Runtime (x64)**](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) if you don't have it yet. Windows will prompt you on first launch if it's missing.
+3. Download `Parallox.exe` from [**GitHub Releases**](https://github.com/tryywey/Parallox/releases) and put it in its own folder.
+4. *(Needed for 2+ windows)* Download [**Handle** from Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/handle), unzip it, and drop `handle64.exe` into the same folder as `Parallox.exe`.
+   - You can still open a single window without it. Clicking the warning at the bottom of the app opens Microsoft's download page.
+   - Review Microsoft's Sysinternals license before using Handle (Parallox runs it with `-accepteula`).
+5. Run `Parallox.exe`. Windows will ask for Administrator access so Handle can unlock Roblox's multi-window lock.
 
-## Quick Start
+## How to use
 
-1. **Save your accounts:** Log into Roblox normally, then click **Save** in Parallox and give the profile a name. To add another account, click **New** (this clears the active local login so you can sign in to the next one), then **Save** again.
-2. **Launch or Join:** Check the accounts you want in the left list. Leave the server box empty to open the home screen, or paste a Place ID / VIP link / `PlaceID:JobID` to join directly.
-3. **Customize per profile:** Right-click any account (or select multiple accounts at once) to set a **Main** profile, mute audio, toggle **Small Window** (a compact alt kept in a right-edge stack that normal layouts skip), edit notes, or configure **FPS** and **Graphics**. When a profile is running, **Focus**, **Relaunch**, and **Close** appear in the menu.
-4. **Global tweaks:** Open **Options** in the bottom-right corner for default FPS/Graphics, launch delay, window layouts, tray mode, CPU priority, auto-relaunch, and **Tools** (log cleanup, desktop shortcut, handle unlock).
+1. **Add your accounts:** Log into Roblox like normal, then click **Save** in Parallox. To add another account, click **New** (this signs out the local Roblox app without deleting your saved profiles), log into the next account, and click **Save** again. If an old login ever expires, sign back in and click **Save** with the same name to update it.
+2. **Launch or join a game:** Tick the accounts you want on the left. Leave **Server / Game** blank to open the Roblox home screen, or paste a link / Place ID to join a game directly. You can resize the window vertically and reorder accounts with `Move up` / `Move down` (`Ctrl+Up` / `Ctrl+Down`).
+3. **Right-click an account:** Pick your **Main** account, mute audio, turn on **Small Window**, set **FPS** or **Graphics**, or edit notes. While an account is open, right-click it to **Focus**, **Relaunch**, **Rejoin current server**, or **Close**.
+4. **Extra options:** Click **Options** in the bottom-right corner for window layouts (including **Save / Restore layout** and **Minimize alts**), **Hide usernames**, small-window size, launch delay, default FPS/Graphics, tray mode, auto-relaunch, and cleanup tools.
 
-> **Tip:** Parallox waits for each new window to stabilize before launching the next one. If your PC is slower and windows overlap, increase **Launch delay** in **Options**.
+> **Tip:** Parallox waits for each window to finish loading before starting the next one. If your PC is under heavy load and logins overlap, bump up **Launch delay** in **Options**.
 
 ## FAQ
 
-### Why does Windows SmartScreen or my antivirus flag `Parallox.exe`?
+### Why does Windows SmartScreen or my antivirus warn about `Parallox.exe`?
 
-This is a common **false positive** for independent Windows apps. It happens for two reasons:
+This is a common false positive for small independent Windows tools, mainly for two reasons:
 
-1. **No paid code-signing certificate:** `Parallox.exe` is not digitally signed with an EV certificate (which costs hundreds of dollars per year), so Windows SmartScreen automatically shows *"Windows protected your PC"* for new releases with low download history.
-2. **Multi-instance behavior:** Parallox requests Administrator privileges and invokes Microsoft Sysinternals `handle64.exe` to unlock Roblox's singleton handles, which some antivirus heuristics treat as suspicious.
+1. **No paid code-signing certificate:** EV certificates cost hundreds of dollars a year, so Windows SmartScreen shows *"Windows protected your PC"* on new unsigned downloads until enough people run them.
+2. **How multi-instance works:** Asking for Administrator rights and running Microsoft's `handle64.exe` to close single-instance locks looks unusual to some antivirus scanners.
 
-**You do not need to blindly trust the binary:**
-- All source code in this repository is publicly readable.
-- Official releases are built automatically by **GitHub Actions** (you can inspect the build log in the **Actions** tab and verify the `.sha256` checksum).
-- If you prefer, you can inspect the code and compile it yourself using the **.NET 8 SDK**.
-
-If you downloaded `Parallox.exe` directly from [**github.com/tryywey/Parallox/releases**](https://github.com/tryywey/Parallox/releases) and verified the checksum, click **More info → Run anyway** on the SmartScreen prompt. Never bypass security warnings for copies downloaded from YouTube, Discord, or third-party mirrors.
+**How to stay safe:**
+- Only download `Parallox.exe` from the official [**GitHub Releases**](https://github.com/tryywey/Parallox/releases) page (avoid YouTube, Discord, or re-upload links).
+- Every release is built directly from this public code via **GitHub Actions** — you can check the build logs in the **Actions** tab or build it yourself with the **.NET 8 SDK**.
+- Once you verify the download, click **More info -> Run anyway** on SmartScreen.
 
 <details>
 <summary><strong>Verify Release Checksum (Optional)</strong></summary>
 
-Download both `Parallox.exe` and `Parallox.exe.sha256` from the same release, then run this in PowerShell inside that folder:
+Download both `Parallox.exe` and `Parallox.exe.sha256` from the release page, then run this in PowerShell inside that folder:
 
 ```powershell
-$expected = ((Get-Content -LiteralPath .\Parallox.exe.sha256 -Raw).Trim() -split '\s+')[0]$actual = (Get-FileHash -LiteralPath .\Parallox.exe -Algorithm SHA256).Hash
-if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $expected -ne$actual) {
+$expected = ((Get-Content -LiteralPath .\Parallox.exe.sha256 -Raw).Trim() -split '\s+')[0]
+$actual = (Get-FileHash -LiteralPath .\Parallox.exe -Algorithm SHA256).Hash
+if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $expected -ne $actual) {
     throw 'Checksum mismatch. Do not run this file.'
 }
 'Checksum matches.'
@@ -71,18 +69,18 @@ if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $expected -ne$actual) {
 </details>
 
 <details>
-<summary><strong>Privacy, Security & Technical Details</strong></summary>
+<summary><strong>Privacy & Technical Notes</strong></summary>
 
-- **How accounts are stored:** All data is saved locally under `%LOCALAPPDATA%\Parallox`. Saving a profile takes a local snapshot of Roblox's current session files protected by Windows DPAPI (scoped to your Windows user). Parallox never parses login cookies, reads browser cookies, or sends anything online.
-- **Keep local files private:** DPAPI does not protect against other programs running under your own Windows account. Never share your `Profiles` folder, saved server links, settings, or logs. The rolling debug log keeps at most 200 lines and omits account names, raw command lines, and server URLs.
-- **Shared settings:** Parallox adjusts `SavedQualityLevel` (leaving `GraphicsMode` untouched) and FPS cap values before each launch, then restores defaults once the launch queue finishes. For Home-screen launches (empty Place ID), the profile's settings stay applied while those Roblox windows remain open so the game picked from Home keeps them. If a crash interrupts a batch, your Main profile and default settings are restored on the next clean run. Auto-relaunch stops after 3 attempts per profile within 5 minutes.
-- **Hyperion & Compatibility:** Parallox uses Windows named synchronization objects and Microsoft's external Handle utility. It does not inject DLLs, patch Roblox, or bypass Hyperion. Because closing system handles can occasionally cause instability and Roblox updates can change client behavior, compatibility is not guaranteed. Follow Roblox's Terms of Use and only use accounts you own.
-- **Disclaimer:** Parallox is an independent project and is not affiliated with Roblox, Microsoft, Fishstrap, Bloxstrap, or Voidstrap.
+- **Where data lives:** Profiles and settings stay in `%LOCALAPPDATA%\Parallox`. Saving an account encrypts a local copy of Roblox's sign-in files using Windows DPAPI (locked to your Windows user account).
+- **Keep your local folder private:** Any program running on your own Windows user account can ask Windows to decrypt DPAPI files, so don't share your `%LOCALAPPDATA%\Parallox` folder. The debug log caps at 200 lines and leaves out account names, launch arguments, and server links.
+- **How per-account settings apply:** Parallox sets `SavedQualityLevel` and the FPS cap right before launching each window, then puts your defaults back when the queue finishes. For blank Home launches, the account's settings stay active until that window closes so the game you pick keeps them.
+- **Compatibility:** Parallox does not inject DLLs, patch files, or touch Hyperion. Closing single-instance handles can occasionally break after a Roblox update; please follow Roblox's Terms of Use and only use accounts you own.
+- **Disclaimer:** Independent project, not affiliated with Roblox, Microsoft, Fishstrap, Bloxstrap, or Voidstrap.
 
 </details>
 
 <details>
-<summary><strong>Build & Test from Source</strong></summary>
+<summary><strong>Build from Source</strong></summary>
 
 Requires the **.NET 8 SDK** on Windows x64:
 
@@ -91,7 +89,7 @@ dotnet build Parallox.sln -c Release
 dotnet run --project tests/Parallox.Checks -c Release
 ```
 
-The automated checks use temporary sample data and do not launch Roblox, call Handle, or touch saved profiles.
+The test suite runs against temporary sample data and won't touch your saved accounts or launch Roblox.
 
 </details>
 
@@ -99,4 +97,4 @@ The automated checks use temporary sample data and do not launch Roblox, call Ha
 
 Copyright (c) 2026 **tryywey**. All rights reserved.
 
-This repository is **source-available** for inspection. Official releases are free for **personal, non-commercial use only**. Copying, modifying, redistributing, re-uploading, reselling, or using Parallox in paid services without prior written permission is prohibited. See [LICENSE](LICENSE) for full terms.
+Source code is public for inspection. Official releases are free for **personal, non-commercial use only**. Copying, modifying, redistributing, re-uploading, reselling, or using Parallox in paid services without written permission is prohibited. See [LICENSE](LICENSE) for full terms.

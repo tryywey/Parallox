@@ -131,7 +131,9 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
                 catch (Exception ex)
                 {
                     settings.Log("Launch failed: " + ex.GetType().Name);
-                    error = ex is TimeoutException or InvalidOperationException ? ex.Message : "Launch failed: " + ex.GetType().Name;
+                    error = ex is TimeoutException or InvalidOperationException ? ex.Message :
+                        ex is System.Security.Cryptography.CryptographicException ? "Saved login cannot be decrypted. Sign in again and click Save." :
+                        "Launch failed: " + ex.GetType().Name;
                     Status?.Invoke(error);
                 }
             }
@@ -216,7 +218,7 @@ internal sealed class LaunchService(SettingsManager settings, ProfileStore profi
         var tags = new List<string>();
         if (account?.FpsLimit > 0) tags.Add(account.FpsLimit + " FPS");
         if (account?.GraphicsLevel >= 0) tags.Add(account.GraphicsLevel == 0 ? "Gfx Auto" : "Gfx " + account.GraphicsLevel);
-        var label = account?.Name ?? "Instance";
+        var label = account != null ? settings.DisplayName(account) : "Instance";
         Status?.Invoke((request.Target == null ? "Launching " : "Joining: ") + label +
             (tags.Count == 0 ? "" : " [" + string.Join(" \u00b7 ", tags) + "]"));
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };

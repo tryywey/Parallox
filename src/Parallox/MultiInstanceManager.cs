@@ -40,10 +40,24 @@ internal sealed class MultiInstanceManager : IDisposable
         foreach (int id in Ids())
         {
             using var p = Player(id);
-            var match = settings.Options.Accounts.FirstOrDefault(a => p?.MainWindowTitle == "Roblox - " + a.Name);
+            var accounts = settings.Options.Accounts;
+            AccountItem match = null;
+            for (int i = 0; i < accounts.Count; i++)
+            {
+                var a = accounts[i];
+                if (p?.MainWindowTitle == "Roblox - " + a.Name ||
+                    p?.MainWindowTitle == "Roblox - " + SettingsManager.MaskUsername(a.Name, i + 1, true))
+                {
+                    match = a;
+                    break;
+                }
+            }
             if (match != null) Track(id, new Request(match, null));
         }
     }
+
+    internal static bool ShouldAutoRelaunch(Preferences options, AccountItem account) =>
+        options.AutoRelaunch && account != null && !(options.AutoRelaunchSkipMain && account.IsMain);
 
     internal static int[] Ids()
     {
@@ -215,7 +229,7 @@ internal sealed class MultiInstanceManager : IDisposable
                 smallSince.Remove(id);
                 normalRects.Remove(id);
                 account.IsRunning = false;
-                if (settings.Options.AutoRelaunch)
+                if (ShouldAutoRelaunch(settings.Options, account))
                 {
                     if (!crashes.TryGetValue(account.Id, out var history)) crashes[account.Id] = history = new();
                     var now = DateTime.UtcNow;
@@ -230,7 +244,7 @@ internal sealed class MultiInstanceManager : IDisposable
             try
             {
                 IntPtr hwnd = p.MainWindowHandle;
-                string title = "Roblox - " + account.Name;
+                string title = "Roblox - " + settings.DisplayName(account);
                 if (hwnd != IntPtr.Zero && p.MainWindowTitle != title)
                     NativeWin32.SetWindowText(hwnd, title);
                 if (!synced.Contains(id) || (account.IsMuted && second % 5 == 0))
